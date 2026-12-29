@@ -38,6 +38,17 @@ export function useListState(defaultSize: number) {
   return {
     q: params.get("q") ?? "",
     status: params.get("status") ?? "",
+    /** 화면마다 다른 조건. 허용한 값이 아니면 전체 */
+    pick: (key: string, options: { value: string }[]) => options.find(({ value }) => value === params.get(key))?.value ?? "",
+    /** 여러 개를 고르는 조건. 주소에 쉼표로 이어서 저장 */
+    pickAll: <T extends string>(key: string, options: { value: T }[]) => {
+      const values = params.get(key)?.split(",") ?? [];
+      return options.map(({ value }) => value).filter((value) => values.includes(value));
+    },
+    toggle: (key: string, value: string) => {
+      const values = new URLSearchParams(pending.current ?? window.location.search).get(key)?.split(",") ?? [];
+      update({ [key]: (values.includes(value) ? values.filter((other) => other !== value) : [...values, value]).join(",") });
+    },
     page: number("page", 1),
     size: number("size", defaultSize),
     update,
@@ -92,18 +103,19 @@ export function SearchBox({ value, placeholder, onSearch, className }: SearchBox
   );
 }
 
-type FilterProps = { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void };
+/** value가 배열이면 여러 개를 고르는 조건 */
+type FilterProps = { label: string; value: string | string[]; options: { value: string; label: React.ReactNode }[]; onChange: (value: string) => void };
 
 export function Filter({ label, value, options, onChange }: FilterProps) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1">
+    <div role="group" aria-label={label} className="flex gap-1.5">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
-          aria-pressed={option.value === value}
+          aria-pressed={Array.isArray(value) ? value.includes(option.value) : option.value === value}
           onClick={() => onChange(option.value)}
-          className="h-11 cursor-pointer rounded-xl px-3.5 font-medium sm:h-9.5 whitespace-nowrap text-muted-foreground hover:text-foreground aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-primary-foreground"
+          className="flex h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-input bg-card px-3 font-medium whitespace-nowrap outline-none hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:h-9.5"
         >
           {option.label}
         </button>
@@ -123,6 +135,9 @@ type ListPanelProps = {
   children: React.ReactNode;
 };
 
+/** 한글 마지막 글자의 받침 여부. 조사 선택에 사용 */
+const hasFinalConsonant = (word: string) => (word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0;
+
 /** 목록의 불러오는 중, 오류, 결과 없음 안내. 내용이 있으면 children 표시 */
 export function ListPanel({ query, what, filtered, onReset, empty, children }: ListPanelProps) {
   return (
@@ -139,7 +154,7 @@ export function ListPanel({ query, what, filtered, onReset, empty, children }: L
       ) : query.data.items.length > 0 ? (
         children
       ) : filtered ? (
-        <Notice title={`조건에 맞는 ${what}이 없습니다`}>
+        <Notice title={`조건에 맞는 ${what}${hasFinalConsonant(what) ? "이" : "가"} 없습니다`}>
           <p>검색어나 조건을 바꿔 주세요.</p>
           <Button variant="secondary" className="mt-5" onClick={onReset}>
             조건 지우기

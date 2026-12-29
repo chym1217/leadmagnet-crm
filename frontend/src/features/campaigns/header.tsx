@@ -18,6 +18,7 @@ const BACK = { href: "/admin/campaigns", label: "캠페인" };
 const TABS = [
   { path: "form", label: "신청 폼" },
   { path: "links", label: "배포 링크" },
+  { path: "leads", label: "신청자" },
 ];
 
 /** 캠페인 상세의 제목과 탭. 탭을 옮겨도 유지 */
@@ -58,7 +59,7 @@ export function CampaignLayout({ id, children }: { id: number; children: React.R
           description={
             <>
               <span className="wrap-anywhere">{templateName}</span>
-              <span>{formatDateTime(createdAt)} 만듦</span>
+              <span>생성일 {formatDateTime(createdAt)}</span>
             </>
           }
           title={

@@ -5,17 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { Filter } from "@/components/admin/list";
 import { Panel } from "@/components/admin/panel";
 import { Button } from "@/components/ui/button";
-import { type FormTheme, readTheme } from "@/features/public-form/theme";
+import { type FrameSettings, IsolatedFrame } from "@/features/public-form/isolated-frame";
+import type { FormTheme } from "@/features/public-form/theme";
 
-/** 캠페인마다 다른 표시 내용. 서버의 form-runtime.js가 받아 적용 */
-export type PreviewSettings = {
-  fields: { key: string; label: string; originalLabel: string; required: boolean }[];
-  purpose: string;
-  retention: string;
-  marketing: boolean;
-};
 /** 저장한 템플릿은 src, 등록하기 전의 파일은 html */
-type Source = { src?: string; html?: string; settings?: PreviewSettings };
+type Source = { src?: string; html?: string; settings?: FrameSettings };
 
 const SCREENS = [
   { value: "form", label: "신청 폼" },
@@ -108,44 +102,5 @@ function LargePreview({ src, html, settings, onClose }: Source & { onClose: () =
         </div>
       </div>
     </dialog>
-  );
-}
-
-/**
- * 등록한 HTML을 표시하는 유일한 iframe.
- * allow-same-origin을 넣으면 등록한 HTML이 관리자 쿠키와 API에 접근할 수 있으므로 추가 금지
- * allow-forms를 넣으면 신청 버튼을 눌렀을 때 미리보기가 브라우저의 차단 안내로 바뀌므로 추가 금지
- */
-function IsolatedFrame({ title, src, html, settings, onTheme }: Source & { title: string; onTheme?: (theme: FormTheme) => void }) {
-  const ref = useRef<HTMLIFrameElement>(null);
-
-  function send() {
-    // 격리된 iframe은 origin이 없어 대상을 *로 지정. 비밀이 아닌 화면 설정만 전달
-    if (settings) ref.current?.contentWindow?.postMessage({ type: "leadmagnet:settings", ...settings }, "*");
-  }
-  useEffect(send, [settings]);
-
-  useEffect(() => {
-    if (!onTheme) return;
-    const receive = (event: MessageEvent) => {
-      if (event.source !== ref.current?.contentWindow) return;
-      const theme = readTheme(event.data);
-      if (theme) onTheme(theme);
-    };
-    window.addEventListener("message", receive);
-    return () => window.removeEventListener("message", receive);
-  }, [onTheme]);
-
-  return (
-    <iframe
-      ref={ref}
-      title={title}
-      sandbox="allow-scripts"
-      referrerPolicy="no-referrer"
-      src={src}
-      srcDoc={html}
-      onLoad={send}
-      className="size-full"
-    />
   );
 }

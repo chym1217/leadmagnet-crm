@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Completion } from "@/features/public-form/completion";
-import { PreviewPanel, type PreviewSettings } from "@/features/templates/html-preview";
+import type { FrameSettings } from "@/features/public-form/isolated-frame";
+import { PreviewPanel } from "@/features/templates/html-preview";
 import { formPreviewUrl, templateKeys } from "@/features/templates/templates";
 import { ApiError } from "@/lib/api";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
@@ -39,7 +40,7 @@ const STATUS_TEXT: Record<FormStatus, string> = {
 };
 
 /** 저장하기 전의 내용을 미리보기에 전달 */
-const toPreview = (draft: FormSettings): PreviewSettings => ({
+const toPreview = (draft: FormSettings): FrameSettings => ({
   fields: draft.fields.map(({ key, label, originalLabel, required }) => ({ key, label: label.trim() || originalLabel, originalLabel, required })),
   purpose: draft.privacyPurpose,
   retention: RETENTIONS.find(({ value }) => value === draft.retentionMonths)?.label ?? "",
@@ -130,12 +131,12 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
             <div className="min-w-0">
               <h2 className="text-base font-bold wrap-anywhere">{form.templateName}</h2>
               <p className="mt-0.5 text-[13px] text-muted-foreground">
-                {form.published ? "공개한 뒤에는 HTML을 바꿀 수 없습니다." : "공개하기 전까지 다른 HTML로 바꿀 수 있습니다."}
+                {form.published ? "공개한 뒤에는 템플릿을 변경할 수 없습니다." : "공개하기 전까지 다른 템플릿으로 변경할 수 있습니다."}
               </p>
             </div>
             {!form.published && (
               <Button type="button" variant="secondary" disabled={dirty} onClick={() => setDialog("template")}>
-                HTML 바꾸기
+                템플릿 변경
               </Button>
             )}
           </Panel>
@@ -275,7 +276,7 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
       {dialog === "publish" && (
         <Dialog title="신청 폼을 공개할까요?" onClose={() => setDialog(null)}>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>공개하면 HTML과 입력칸의 종류를 바꿀 수 없습니다.</li>
+            <li>공개하면 템플릿과 입력칸의 종류를 바꿀 수 없습니다.</li>
             <li>표시 이름, 개인정보 안내, 완료 문구는 공개한 뒤에도 바꿀 수 있습니다.</li>
           </ul>
           <div className="mt-5 flex justify-end gap-2">
@@ -308,9 +309,9 @@ function TemplateDialog({ id, current, onChanged, onClose }: TemplateDialogProps
   });
 
   return (
-    <Dialog title="HTML 바꾸기" onClose={onClose} className="max-w-140">
+    <Dialog title="템플릿 변경" onClose={onClose} className="max-w-140">
       <p className="mt-1 text-muted-foreground">
-        입력칸 설정은 새 HTML에 맞춰 다시 만들어집니다. 개인정보 안내와 완료 화면 설정은 그대로 유지됩니다.
+        입력칸 설정은 새 템플릿에 맞춰 다시 만들어집니다. 개인정보 안내와 완료 화면 설정은 그대로 유지됩니다.
       </p>
       <TemplatePicker value={selected} onChange={setSelected} />
       <p role="alert" className="mt-3 text-destructive empty:hidden">
@@ -321,7 +322,7 @@ function TemplateDialog({ id, current, onChanged, onClose }: TemplateDialogProps
           취소
         </Button>
         <Button disabled={selected === current || swap.isPending} onClick={() => swap.mutate()}>
-          {swap.isPending ? "바꾸는 중" : "바꾸기"}
+          {swap.isPending ? "변경하는 중" : "변경"}
         </Button>
       </div>
     </Dialog>

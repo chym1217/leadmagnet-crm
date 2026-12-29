@@ -26,7 +26,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   // 파일을 올릴 때는 브라우저가 형식을 직접 지정
   const file = body instanceof FormData;
   if (body !== undefined && !file) headers["Content-Type"] = "application/json";
-  if (method !== "GET") {
+  // 공개 API는 로그인 정보를 쓰지 않아 토큰이 필요 없음
+  if (method !== "GET" && path.startsWith("/api/admin/")) {
     // 토큰 쿠키가 없으면 조회 요청으로 먼저 발급
     if (!csrfToken()) await fetch("/api/admin/auth/me");
     headers["X-XSRF-TOKEN"] = csrfToken() ?? "";

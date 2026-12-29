@@ -44,7 +44,7 @@ export function CampaignList() {
               <th>캠페인</th>
               <th className="w-[15%]">상태</th>
               <th className="w-[20%] max-md:hidden">배포 채널</th>
-              <th className="w-[16%] max-sm:hidden">만든 날짜</th>
+              <th className="w-[16%] max-sm:hidden">생성일</th>
               <th className="w-12 max-sm:hidden">
                 <span className="sr-only">열기</span>
               </th>

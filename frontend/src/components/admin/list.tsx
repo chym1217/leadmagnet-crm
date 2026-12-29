@@ -3,6 +3,9 @@
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Notice } from "./panel";
 
 /** 목록의 검색 조건. 상세 화면에서 돌아와도 유지되도록 주소에 저장 */
 export function useListState(defaultSize: number) {
@@ -45,7 +48,9 @@ export function useListState(defaultSize: number) {
   };
 }
 
-export function SearchBox({ value, placeholder, onSearch }: { value: string; placeholder: string; onSearch: (q: string) => void }) {
+type SearchBoxProps = { value: string; placeholder: string; onSearch: (q: string) => void; className?: string };
+
+export function SearchBox({ value, placeholder, onSearch, className }: SearchBoxProps) {
   const ref = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -56,7 +61,7 @@ export function SearchBox({ value, placeholder, onSearch }: { value: string; pla
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
-    <label className="relative block w-full sm:w-70">
+    <label className={cn("relative block w-full sm:w-70", className)}>
       <span className="sr-only">검색</span>
       <Search className="pointer-events-none absolute top-3 left-3.5 size-4.5 sm:top-2.5 text-muted-foreground" aria-hidden />
       <input
@@ -103,6 +108,49 @@ export function Filter({ label, value, options, onChange }: FilterProps) {
           {option.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+type ListPanelProps = {
+  query: { data?: { items: unknown[] }; error: Error | null; isError: boolean; isFetching: boolean; refetch: () => unknown };
+  /** 안내 문구에 쓰는 이름. 예: 캠페인 */
+  what: string;
+  /** 검색어나 조건이 있는지 여부 */
+  filtered: boolean;
+  onReset: () => void;
+  empty: { title: string; text: string; action?: React.ReactNode };
+  children: React.ReactNode;
+};
+
+/** 목록의 불러오는 중, 오류, 결과 없음 안내. 내용이 있으면 children 표시 */
+export function ListPanel({ query, what, filtered, onReset, empty, children }: ListPanelProps) {
+  return (
+    <div className="rounded-2xl bg-card px-2 pt-1 pb-2" aria-busy={query.isFetching}>
+      {query.isError ? (
+        <Notice title={`${what} 목록을 불러오지 못했습니다`}>
+          <p>{query.error?.message}</p>
+          <Button variant="secondary" className="mt-5" onClick={() => query.refetch()}>
+            다시 시도
+          </Button>
+        </Notice>
+      ) : !query.data ? (
+        <p className="py-14 text-center text-muted-foreground">불러오는 중입니다.</p>
+      ) : query.data.items.length > 0 ? (
+        children
+      ) : filtered ? (
+        <Notice title={`조건에 맞는 ${what}이 없습니다`}>
+          <p>검색어나 조건을 바꿔 주세요.</p>
+          <Button variant="secondary" className="mt-5" onClick={onReset}>
+            조건 지우기
+          </Button>
+        </Notice>
+      ) : (
+        <Notice title={empty.title}>
+          <p className="mb-5">{empty.text}</p>
+          {empty.action}
+        </Notice>
+      )}
     </div>
   );
 }

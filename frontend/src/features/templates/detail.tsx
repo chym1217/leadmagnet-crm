@@ -1,10 +1,13 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Info } from "lucide-react";
+import { Info, Plus } from "lucide-react";
+import Link from "next/link";
 import { PageHeader } from "@/components/admin/page-header";
 import { Notice, Panel } from "@/components/admin/panel";
 import { Button } from "@/components/ui/button";
+import { useCampaigns } from "@/features/campaigns/campaigns";
+import { FormBadge } from "@/features/campaigns/form-badge";
 import { ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { ActiveBadge } from "./active-badge";
@@ -73,6 +76,14 @@ export function TemplateDetail({ id }: { id: number }) {
         >
           {active ? "사용 중지" : "다시 사용"}
         </Button>
+        {active && (
+          <Button asChild>
+            <Link href={`/admin/campaigns/new?template=${id}`}>
+              <Plus aria-hidden />
+              캠페인 만들기
+            </Link>
+          </Button>
+        )}
       </PageHeader>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
         <div className="grid min-w-0 gap-4">
@@ -107,9 +118,44 @@ export function TemplateDetail({ id }: { id: number }) {
               ))}
             </dl>
           </Panel>
+          <UsedCampaigns templateId={id} />
         </div>
         <PreviewPanel src={previewUrl(id)} />
       </div>
     </>
+  );
+}
+
+const RECENT = 10;
+
+function UsedCampaigns({ templateId }: { templateId: number }) {
+  const campaigns = useCampaigns({ templateId, page: 1, size: RECENT });
+  const total = campaigns.data?.total ?? 0;
+
+  return (
+    <Panel>
+      <h2 className="text-base font-bold">
+        사용한 캠페인 {campaigns.data && <span className="text-muted-foreground">{total}</span>}
+      </h2>
+      {campaigns.isError ? (
+        <p className="mt-1 text-destructive">{campaigns.error.message}</p>
+      ) : total === 0 ? (
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          {campaigns.data ? "아직 사용한 캠페인이 없습니다." : "불러오는 중입니다."}
+        </p>
+      ) : (
+        <ul className="mt-3 divide-y border-y">
+          {campaigns.data?.items.map((item) => (
+            <li key={item.id}>
+              <Link href={`/admin/campaigns/${item.id}`} className="flex items-center justify-between gap-3 py-3 hover:bg-muted">
+                <span className="min-w-0 truncate text-[15px] font-semibold">{item.name}</span>
+                <FormBadge status={item.status} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {total > RECENT && <p className="mt-2 text-[13px] text-muted-foreground">최근 {RECENT}개만 표시합니다.</p>}
+    </Panel>
   );
 }

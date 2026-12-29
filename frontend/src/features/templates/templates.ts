@@ -62,6 +62,9 @@ export const registerTemplate = ({ file, name }: { file: File; name: string }) =
 export const changeActive = ({ id, active }: { id: number; active: boolean }) => api.patch<Template>(`${PATH}/${id}`, { active });
 export const previewUrl = (id: number) => `${PATH}/${id}/preview`;
 
+/** 캠페인 설정을 적용할 수 있는 미리보기 */
+export const formPreviewUrl = (id: number) => `${previewUrl(id)}?form=true`;
+
 const TEXT_LABELS = { title: "제목", description: "설명", button: "버튼 문구" };
 
 /** 캠페인마다 바꿀 수 있는 문구의 이름과 내용 */

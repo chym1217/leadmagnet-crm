@@ -1,0 +1,357 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+import { Dialog } from "@/components/admin/dialog";
+import { Notice, Panel } from "@/components/admin/panel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Completion } from "@/features/public-form/completion";
+import { PreviewPanel, type PreviewSettings } from "@/features/templates/html-preview";
+import { formPreviewUrl, templateKeys } from "@/features/templates/templates";
+import { ApiError } from "@/lib/api";
+import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
+import {
+  type CampaignForm,
+  campaignKeys,
+  changeStatus,
+  changeTemplate,
+  type FormSettings,
+  type FormStatus,
+  saveForm,
+  useCampaignForm,
+} from "./campaigns";
+import { FieldSettings } from "./field-settings";
+import { TemplatePicker } from "./template-picker";
+
+const RETENTIONS = [
+  { value: 6, label: "6개월" },
+  { value: 12, label: "1년" },
+  { value: 36, label: "3년" },
+];
+
+const STATUS_TEXT: Record<FormStatus, string> = {
+  DRAFT: "공개하면 신청을 받기 시작합니다.",
+  OPEN: "신청을 받고 있습니다.",
+  CLOSED: "신청을 받지 않고 있습니다.",
+};
+
+/** 저장하기 전의 내용을 미리보기에 전달 */
+const toPreview = (draft: FormSettings): PreviewSettings => ({
+  fields: draft.fields.map(({ key, label, originalLabel, required }) => ({ key, label: label.trim() || originalLabel, originalLabel, required })),
+  purpose: draft.privacyPurpose,
+  retention: RETENTIONS.find(({ value }) => value === draft.retentionMonths)?.label ?? "",
+  marketing: draft.marketingEnabled,
+});
+
+const toDraft = (form: CampaignForm): FormSettings => ({
+  fields: form.fields,
+  completionMessage: form.completionMessage,
+  resourceUrl: form.resourceUrl ?? "",
+  privacyPurpose: form.privacyPurpose,
+  retentionMonths: form.retentionMonths,
+  marketingEnabled: form.marketingEnabled,
+});
+
+export function CampaignFormTab({ id }: { id: number }) {
+  const form = useCampaignForm(id);
+
+  if (form.isError) {
+    return (
+      <Panel>
+        <Notice title="신청 폼을 불러오지 못했습니다">
+          <p>{form.error.message}</p>
+          <Button variant="secondary" className="mt-4" onClick={() => form.refetch()}>
+            다시 시도
+          </Button>
+        </Notice>
+      </Panel>
+    );
+  }
+  if (!form.data) return <p className="py-14 text-center text-muted-foreground">불러오는 중입니다.</p>;
+  // HTML을 바꾸면 입력칸이 달라지므로 새로 시작
+  return <Editor key={form.data.templateId} id={id} form={form.data} />;
+}
+
+function Editor({ id, form }: { id: number; form: CampaignForm }) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState(() => toDraft(form));
+  const [dialog, setDialog] = useState<"publish" | "template" | null>(null);
+  const [message, setMessage] = useState("");
+  const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(form));
+  const hasContact = draft.fields.some((field) => field.required && (field.kind === "EMAIL" || field.kind === "PHONE"));
+  useUnsavedWarning(dirty);
+
+  function applied(updated: CampaignForm) {
+    queryClient.setQueryData(campaignKeys.form(id), updated);
+    void queryClient.invalidateQueries({ queryKey: campaignKeys.detail(id) });
+    void queryClient.invalidateQueries({ queryKey: campaignKeys.lists });
+  }
+
+  const save = useMutation({
+    mutationFn: (settings: FormSettings) => saveForm(id, settings),
+    onSuccess: (updated) => {
+      applied(updated);
+      setDraft(toDraft(updated));
+      setMessage("저장했습니다.");
+    },
+  });
+  const status = useMutation({
+    mutationFn: (next: FormStatus) => changeStatus(id, next),
+    onSuccess: (updated) => {
+      applied(updated);
+      setMessage(updated.status === "OPEN" ? "신청을 받기 시작했습니다." : "신청 받기를 중지했습니다.");
+    },
+    onSettled: () => setDialog(null),
+  });
+  const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {};
+  const pending = save.isPending || status.isPending;
+
+  function change(changes: Partial<FormSettings>) {
+    setMessage("");
+    status.reset();
+    setDraft((previous) => ({ ...previous, ...changes }));
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setMessage("");
+    status.reset();
+    save.mutate(draft);
+  }
+
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
+      <form onSubmit={submit} noValidate className="min-w-0">
+        <fieldset disabled={pending} className="grid min-w-0 gap-4">
+          <Panel className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold wrap-anywhere">{form.templateName}</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
+                {form.published ? "공개한 뒤에는 HTML을 바꿀 수 없습니다." : "공개하기 전까지 다른 HTML로 바꿀 수 있습니다."}
+              </p>
+            </div>
+            {!form.published && (
+              <Button type="button" variant="secondary" disabled={dirty} onClick={() => setDialog("template")}>
+                HTML 바꾸기
+              </Button>
+            )}
+          </Panel>
+          <Panel>
+            <h2 className="text-base font-bold">
+              입력칸 <span className="text-muted-foreground">{draft.fields.length}</span>
+            </h2>
+            <ul className="mt-1 mb-3 list-disc space-y-0.5 pl-5 text-[13px] text-muted-foreground">
+              <li>이메일이나 연락처 중 하나는 필수로 선택해야 합니다.</li>
+              <li>표시 이름은 신청 폼과 신청자 명단에 나옵니다.</li>
+              <li>종류가 이메일, 연락처, 이름인 칸은 각각 하나만 둘 수 있습니다.</li>
+              {form.published && <li>공개한 뒤에는 종류를 바꿀 수 없습니다.</li>}
+            </ul>
+            <FieldSettings
+              fields={draft.fields}
+              kindLocked={form.published}
+              errors={fieldErrors}
+              onChange={(fields) => change({ fields })}
+            />
+            {!hasContact && (
+              <p role="alert" className="mt-3 text-destructive">
+                이메일이나 연락처 중 하나를 필수로 선택해야 신청을 받을 수 있습니다.
+              </p>
+            )}
+          </Panel>
+          <Panel>
+            <h2 className="text-base font-bold">개인정보 안내</h2>
+            <p className="mt-0.5 mb-4 text-[13px] text-muted-foreground">
+              신청 버튼 위에 동의 칸과 함께 표시됩니다. 수집 항목은 입력칸에 맞춰 자동으로 채워집니다.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
+              <TextField
+                id="privacy-purpose"
+                label="수집 목적"
+                value={draft.privacyPurpose}
+                maxLength={200}
+                error={fieldErrors.privacyPurpose}
+                onChange={(privacyPurpose) => change({ privacyPurpose })}
+              />
+              <div>
+                <Label htmlFor="retention">보유 기간</Label>
+                <NativeSelect
+                  id="retention"
+                  className="mt-2"
+                  value={draft.retentionMonths}
+                  onChange={(event) => change({ retentionMonths: Number(event.target.value) })}
+                >
+                  {RETENTIONS.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            </div>
+            <label className="mt-4 flex cursor-pointer gap-3 border-t pt-4">
+              <input
+                type="checkbox"
+                checked={draft.marketingEnabled}
+                onChange={(event) => change({ marketingEnabled: event.target.checked })}
+                className="mt-0.5 size-4.5 flex-none accent-primary"
+              />
+              <span>
+                <span className="font-semibold">광고 수신 동의 받기</span>
+                <span className="mt-0.5 block text-[13px] text-muted-foreground">
+                  광고 메일이나 문자를 보내려면 필요합니다. 동의하지 않은 방문자도 신청할 수 있습니다.
+                </span>
+              </span>
+            </label>
+          </Panel>
+          <Panel className="grid gap-4">
+            <div>
+              <h2 className="text-base font-bold">신청 완료 화면</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">신청을 마친 방문자에게 표시됩니다.</p>
+            </div>
+            <TextField
+              id="completion-message"
+              label="완료 문구"
+              value={draft.completionMessage}
+              maxLength={300}
+              error={fieldErrors.completionMessage}
+              onChange={(completionMessage) => change({ completionMessage })}
+            />
+            <TextField
+              id="resource-url"
+              label="자료 링크 (선택)"
+              hint="입력하면 완료 화면에 '자료 받기' 버튼이 표시됩니다."
+              value={draft.resourceUrl ?? ""}
+              maxLength={1000}
+              inputMode="url"
+              placeholder="https://"
+              error={fieldErrors.resourceUrl}
+              onChange={(resourceUrl) => change({ resourceUrl })}
+            />
+          </Panel>
+          <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-input bg-card p-3 shadow-lg sm:pl-5">
+            <p role="status" className="min-w-0 flex-1 basis-40 font-medium">
+              {save.isError ? (
+                <span className="text-destructive">{save.error.message}</span>
+              ) : status.isError ? (
+                <span className="text-destructive">{status.error.message}</span>
+              ) : dirty ? (
+                form.status === "OPEN" ? "저장하지 않은 내용이 있습니다." : "저장한 뒤 공개할 수 있습니다."
+              ) : (
+                message ? (
+                <span className="text-success">{message}</span>
+              ) : (
+                <span className="text-muted-foreground">{STATUS_TEXT[form.status]}</span>
+              )
+              )}
+            </p>
+            {form.status === "OPEN" ? (
+              <Button type="button" variant="secondary" onClick={() => status.mutate("CLOSED")}>
+                신청 받기 중지
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant={dirty ? "secondary" : "default"}
+                disabled={dirty || !hasContact}
+                onClick={() => (form.published ? status.mutate("OPEN") : setDialog("publish"))}
+              >
+                {form.published ? "다시 공개" : "공개하기"}
+              </Button>
+            )}
+            <Button type="submit" variant={dirty ? "default" : "secondary"} disabled={!dirty} className="px-6">
+              {save.isPending ? "저장하는 중" : "저장"}
+            </Button>
+          </div>
+        </fieldset>
+      </form>
+      <PreviewPanel
+        src={formPreviewUrl(form.templateId)}
+        settings={toPreview(draft)}
+        completion={(theme) => <Completion message={draft.completionMessage} resourceUrl={draft.resourceUrl} theme={theme} />}
+      />
+      {dialog === "publish" && (
+        <Dialog title="신청 폼을 공개할까요?" onClose={() => setDialog(null)}>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-muted-foreground">
+            <li>공개하면 HTML과 입력칸의 종류를 바꿀 수 없습니다.</li>
+            <li>표시 이름, 개인정보 안내, 완료 문구는 공개한 뒤에도 바꿀 수 있습니다.</li>
+          </ul>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setDialog(null)}>
+              취소
+            </Button>
+            <Button disabled={status.isPending} onClick={() => status.mutate("OPEN")}>
+              {status.isPending ? "공개하는 중" : "공개하기"}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+      {dialog === "template" && <TemplateDialog id={id} current={form.templateId} onChanged={applied} onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+type TemplateDialogProps = { id: number; current: number; onChanged: (form: CampaignForm) => void; onClose: () => void };
+
+function TemplateDialog({ id, current, onChanged, onClose }: TemplateDialogProps) {
+  const queryClient = useQueryClient();
+  const [selected, setSelected] = useState(current);
+  const swap = useMutation({
+    mutationFn: () => changeTemplate(id, selected),
+    onSuccess: (updated) => {
+      void queryClient.invalidateQueries({ queryKey: templateKeys.all });
+      onClose();
+      onChanged(updated);
+    },
+  });
+
+  return (
+    <Dialog title="HTML 바꾸기" onClose={onClose} className="max-w-140">
+      <p className="mt-1 text-muted-foreground">
+        입력칸 설정은 새 HTML에 맞춰 다시 만들어집니다. 개인정보 안내와 완료 화면 설정은 그대로 유지됩니다.
+      </p>
+      <TemplatePicker value={selected} onChange={setSelected} />
+      <p role="alert" className="mt-3 text-destructive empty:hidden">
+        {swap.error?.message}
+      </p>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          취소
+        </Button>
+        <Button disabled={selected === current || swap.isPending} onClick={() => swap.mutate()}>
+          {swap.isPending ? "바꾸는 중" : "바꾸기"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+type TextFieldProps = Omit<React.ComponentProps<"input">, "onChange"> & {
+  id: string;
+  label: string;
+  hint?: string;
+  error?: string;
+  onChange: (value: string) => void;
+};
+
+function TextField({ id, label, hint, error, onChange, ...props }: TextFieldProps) {
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        autoComplete="off"
+        className="mt-2"
+        aria-invalid={!!error}
+        aria-describedby={`${id}-note`}
+        onChange={(event) => onChange(event.target.value)}
+        {...props}
+      />
+      <p id={`${id}-note`} className={`mt-1.5 text-[13px] empty:hidden ${error ? "text-destructive" : "text-muted-foreground"}`}>
+        {error ?? hint}
+      </p>
+    </div>
+  );
+}

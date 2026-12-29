@@ -1,0 +1,140 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Pencil } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { type FormEvent, useState } from "react";
+import { PageHeader } from "@/components/admin/page-header";
+import { Notice, Panel } from "@/components/admin/panel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ApiError } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
+import { type Campaign, campaignKeys, renameCampaign, useCampaign } from "./campaigns";
+import { FormBadge } from "./form-badge";
+
+const BACK = { href: "/admin/campaigns", label: "캠페인" };
+const TABS = [
+  { path: "form", label: "신청 폼" },
+  { path: "links", label: "배포 링크" },
+];
+
+/** 캠페인 상세의 제목과 탭. 탭을 옮겨도 유지 */
+export function CampaignLayout({ id, children }: { id: number; children: React.ReactNode }) {
+  const pathname = usePathname();
+  const campaign = useCampaign(id);
+  const [editing, setEditing] = useState(false);
+
+  if (campaign.isError) {
+    const missing = campaign.error instanceof ApiError && campaign.error.status === 404;
+    return (
+      <>
+        <PageHeader title="캠페인" back={BACK} />
+        <Panel>
+          <Notice title={missing ? "캠페인을 찾을 수 없습니다" : "캠페인을 불러오지 못했습니다"}>
+            {missing ? (
+              <p>주소를 확인해 주세요.</p>
+            ) : (
+              <Button variant="secondary" className="mt-4" onClick={() => campaign.refetch()}>
+                다시 시도
+              </Button>
+            )}
+          </Notice>
+        </Panel>
+      </>
+    );
+  }
+  if (!campaign.data) return <p className="py-14 text-center text-muted-foreground">불러오는 중입니다.</p>;
+
+  const { name, status, templateName, createdAt } = campaign.data;
+  return (
+    <>
+      {editing ? (
+        <NameForm campaign={campaign.data} onClose={() => setEditing(false)} />
+      ) : (
+        <PageHeader
+          back={BACK}
+          description={
+            <>
+              <span className="wrap-anywhere">{templateName}</span>
+              <span>{formatDateTime(createdAt)} 만듦</span>
+            </>
+          }
+          title={
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {name}
+              <FormBadge status={status} />
+            </span>
+          }
+        >
+          <Button variant="secondary" className="bg-card" onClick={() => setEditing(true)}>
+            <Pencil aria-hidden />
+            이름 수정
+          </Button>
+        </PageHeader>
+      )}
+      <nav aria-label="캠페인 메뉴" className="mb-4 flex gap-6 border-b border-input">
+        {TABS.map(({ path, label }) => (
+          <Link
+            key={path}
+            href={`/admin/campaigns/${id}/${path}`}
+            aria-current={pathname.endsWith(`/${path}`) ? "page" : undefined}
+            className="-mb-px flex h-11 items-center border-b-2 border-transparent text-[15px] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-foreground"
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {children}
+    </>
+  );
+}
+
+function NameForm({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(campaign.name);
+  const [error, setError] = useState("");
+  const rename = useMutation({
+    mutationFn: (value: string) => renameCampaign(campaign.id, value),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(campaignKeys.detail(campaign.id), updated);
+      void queryClient.invalidateQueries({ queryKey: campaignKeys.lists });
+      onClose();
+    },
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = name.trim();
+    setError(trimmed ? "" : "캠페인 이름을 입력해 주세요.");
+    if (trimmed) rename.mutate(trimmed);
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="mb-5">
+      <div className="flex flex-wrap gap-2">
+        <Input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => event.key === "Escape" && onClose()}
+          aria-label="캠페인 이름"
+          aria-invalid={!!error}
+          maxLength={50}
+          autoComplete="off"
+          autoFocus
+          className="max-w-110 flex-1 basis-60"
+        />
+        <Button type="submit" disabled={rename.isPending}>
+          {rename.isPending ? "저장하는 중" : "저장"}
+        </Button>
+        <Button type="button" variant="secondary" className="bg-card" onClick={onClose}>
+          취소
+        </Button>
+      </div>
+      <p role="alert" className="mt-2 text-destructive empty:hidden">
+        {error || rename.error?.message}
+      </p>
+    </form>
+  );
+}

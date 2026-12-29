@@ -39,7 +39,7 @@ public class AuthController {
 	private final SecurityContextRepository contextRepository;
 	private final LoginAttempts attempts;
 	private final LogoutHandler logoutHandler = new CompositeLogoutHandler(new SecurityContextLogoutHandler(),
-			new CookieClearingLogoutHandler("JSESSIONID"));
+			new CookieClearingLogoutHandler("LEADMAGNET-SESSION"));
 
 	public record LoginRequest(
 			@NotBlank(message = "아이디를 입력해 주세요.") @Size(max = 50, message = "아이디는 50자까지 입력할 수 있습니다.") String username,

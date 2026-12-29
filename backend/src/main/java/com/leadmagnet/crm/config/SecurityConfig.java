@@ -48,7 +48,7 @@ public class SecurityConfig {
 				.requestMatchers("/api/admin/**").authenticated()
 				.anyRequest().denyAll();
 		})
-			// 토큰을 XSRF-TOKEN 쿠키로 보내고 X-XSRF-TOKEN 헤더로 확인. 공개 API는 로그인 정보를 쓰지 않아 제외
+			// 토큰을 LEADMAGNET-XSRF-TOKEN 쿠키로 보내고 X-XSRF-TOKEN 헤더로 확인. 공개 API는 로그인 정보를 쓰지 않아 제외
 			.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository).ignoringRequestMatchers("/api/public/**"))
 			.securityContext(context -> context.securityContextRepository(contextRepository))
 			.exceptionHandling(exceptions -> exceptions
@@ -73,7 +73,10 @@ public class SecurityConfig {
 
 	@Bean
 	public CsrfTokenRepository csrfTokenRepository() {
-		return CookieCsrfTokenRepository.withHttpOnlyFalse();
+		CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+		// 브라우저는 포트가 달라도 쿠키를 함께 쓰므로, 기본 이름이면 다른 시스템의 토큰이 덮어쓸 수 있음
+		repository.setCookieName("LEADMAGNET-XSRF-TOKEN");
+		return repository;
 	}
 
 	@Bean

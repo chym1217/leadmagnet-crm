@@ -1,14 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-
-const username = process.env.ADMIN_USERNAME ?? "";
-const password = process.env.ADMIN_PASSWORD ?? "";
-
-async function login(page: Page, secret = password) {
-  await page.goto("/admin/login");
-  await page.getByLabel("아이디").fill(username);
-  await page.getByLabel("비밀번호", { exact: true }).fill(secret);
-  await page.getByRole("button", { name: "로그인" }).click();
-}
+import { expect, test } from "@playwright/test";
+import { login, loginAsAdmin } from "./admin";
 
 test("로그인하지 않으면 로그인 화면으로 이동", async ({ page }) => {
   await page.goto("/admin/campaigns");
@@ -46,4 +37,15 @@ test("도메인 첫 화면에는 관리자 주소를 표시하지 않음", async
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "신청 링크로 접속해 주세요" })).toBeVisible();
   await expect(page.locator('a[href*="admin"]')).toHaveCount(0);
+});
+
+test("같은 컴퓨터의 다른 시스템이 만든 쿠키가 있어도 로그인할 수 있음", async ({ page, context, baseURL }) => {
+  // 브라우저는 포트가 달라도 같은 주소의 쿠키를 함께 사용
+  await context.addCookies([
+    { name: "XSRF-TOKEN", value: "other-system%3D", url: baseURL! },
+    { name: "JSESSIONID", value: "other-system", url: baseURL! },
+  ]);
+  await loginAsAdmin(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
 });

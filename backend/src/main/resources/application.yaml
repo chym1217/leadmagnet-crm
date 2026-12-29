@@ -25,6 +25,8 @@ server:
     session:
       timeout: 8h
       cookie:
+        # 같은 컴퓨터의 다른 시스템과 쿠키가 섞이지 않도록 고유한 이름 사용
+        name: LEADMAGNET-SESSION
         http-only: true
         same-site: lax
         secure: ${COOKIE_SECURE:false}
@@ -38,6 +40,7 @@ springdoc:
     # 화면에서 요청할 때 CSRF 토큰을 자동으로 추가
     csrf:
       enabled: true
+      cookie-name: LEADMAGNET-XSRF-TOKEN
 
 app:
   admin:

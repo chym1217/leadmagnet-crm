@@ -61,7 +61,7 @@ public class ApiClient {
 	}
 
 	private HttpRequest.Builder withCsrf(HttpRequest.Builder builder) {
-		String token = cookie("XSRF-TOKEN");
+		String token = cookie("LEADMAGNET-XSRF-TOKEN");
 		return token == null ? builder : builder.header("X-XSRF-TOKEN", token);
 	}
 

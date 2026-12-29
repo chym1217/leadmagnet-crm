@@ -44,13 +44,13 @@ class AuthApiTest {
 		ApiClient client = client("203.0.113.11");
 
 		client.login("tester", "test-password");
-		String before = client.cookie("JSESSIONID");
+		String before = client.cookie("LEADMAGNET-SESSION");
 		Response again = client.login("tester", "test-password");
 
 		assertThat(before).isNotNull();
-		assertThat(client.cookie("JSESSIONID")).isNotNull().isNotEqualTo(before);
+		assertThat(client.cookie("LEADMAGNET-SESSION")).isNotNull().isNotEqualTo(before);
 		assertThat(again.raw().headers().allValues("Set-Cookie"))
-			.anySatisfy(cookie -> assertThat(cookie).startsWith("JSESSIONID=").contains("HttpOnly", "SameSite=Lax"));
+			.anySatisfy(cookie -> assertThat(cookie).startsWith("LEADMAGNET-SESSION=").contains("HttpOnly", "SameSite=Lax"));
 	}
 
 	@Test

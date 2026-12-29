@@ -14,9 +14,11 @@ export class ApiError extends Error {
   }
 }
 
+const CSRF_COOKIE = "LEADMAGNET-XSRF-TOKEN=";
+
 function csrfToken() {
-  const cookie = document.cookie.split("; ").find((item) => item.startsWith("XSRF-TOKEN="));
-  return cookie && decodeURIComponent(cookie.slice("XSRF-TOKEN=".length));
+  const cookie = document.cookie.split("; ").find((item) => item.startsWith(CSRF_COOKIE));
+  return cookie && decodeURIComponent(cookie.slice(CSRF_COOKIE.length));
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {

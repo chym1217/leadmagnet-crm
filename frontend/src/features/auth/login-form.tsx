@@ -62,6 +62,7 @@ export function LoginForm() {
             autoComplete="username"
             autoCapitalize="none"
             maxLength={50}
+            className="sm:h-12 md:text-[15px]"
             aria-invalid={!!errors.username}
             aria-describedby="username-error"
           />
@@ -76,7 +77,7 @@ export function LoginForm() {
               type={visible ? "text" : "password"}
               autoComplete="current-password"
               maxLength={100}
-              className="pr-18"
+              className="pr-18 sm:h-12 md:text-[15px]"
               aria-invalid={!!errors.password}
               aria-describedby="password-error"
             />
@@ -84,7 +85,7 @@ export function LoginForm() {
               type="button"
               onClick={() => setVisible(!visible)}
               aria-label={visible ? "비밀번호 숨기기" : "비밀번호 보기"}
-              className="absolute top-0.5 right-1 h-11 cursor-pointer rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
+              className="absolute top-0 right-1 h-11 sm:top-0.5 cursor-pointer rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               {visible ? "숨기기" : "보기"}
             </button>

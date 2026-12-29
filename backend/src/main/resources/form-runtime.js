@@ -1,0 +1,212 @@
+// 등록한 HTML을 신청 폼으로 표시할 때 함께 넣는 스크립트. 격리된 iframe 안에서 실행
+// 화면이 보낸 캠페인 설정으로 표시 이름과 필수 여부를 바꾸고, 신청 버튼 위에 개인정보 동의 영역을 표시
+// 완료 화면이 같은 분위기로 보이도록 폼의 색을 화면에 전달
+(() => {
+  "use strict";
+  document.currentScript.remove();
+  const INPUTS = "input:not([type=submit],[type=button],[type=reset],[type=image],[type=hidden]),select,textarea";
+  const SUBMIT = "button[type=submit],button:not([type]),input[type=submit],input[type=image]";
+  const MARK = "[(\\[]?\\s*(?:필수|선택|required|optional|\\*)\\s*[)\\]]?";
+  const MARK_ONLY = new RegExp(`^${MARK}$`, "i");
+  const MARK_SUFFIX = /\s*(?:[(\[]\s*(?:필수|선택|required|optional)\s*[)\]]|\*+)\s*$/i;
+  const OPTIONAL = /선택|optional/i;
+
+  let form;
+  let consent;
+  const labels = new Map();
+  /** 모든 칸에 똑같이 쓸 표시. HTML에 있는 표시의 모양을 따르고, 없으면 필수만 글자로 표시 */
+  let requiredMark;
+  let optionalMark;
+
+  function start() {
+    form = [...document.querySelectorAll("form")].find((candidate) => candidate.querySelector(INPUTS));
+    if (!form) return false;
+    consent = createConsent();
+    return true;
+  }
+
+  const inputsOf = (key) => [...form.querySelectorAll(INPUTS)].filter((input) => (input.getAttribute("name") ?? "").trim() === key);
+
+  /** 서버의 HtmlAnalyzer와 같은 순서로 이름이 적힌 태그를 찾음 */
+  function labelOf(inputs) {
+    const first = inputs[0];
+    if (first.type === "radio" || first.type === "checkbox") {
+      const legend = first.closest("fieldset")?.querySelector("legend");
+      if (legend?.textContent.trim()) return legend;
+      if (inputs.length > 1) return null;
+    }
+    return first.closest("label") ?? (first.id ? document.querySelector(`label[for="${CSS.escape(first.id)}"]`) : null);
+  }
+
+  /** 여러 번 바꿔도 원래 모양에서 다시 시작하도록 처음 상태를 기억 */
+  function remember(key) {
+    const inputs = inputsOf(key);
+    if (inputs.length === 0) return null;
+    const holder = labelOf(inputs);
+    const marks = holder ? [...holder.querySelectorAll("*")].filter((el) => MARK_ONLY.test(el.textContent.trim())) : [];
+    const texts = [];
+    if (holder) {
+      const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const skipped = node.parentElement.closest("select,textarea,script,style") || marks.some((mark) => mark.contains(node));
+        if (node.data.trim() && !skipped) texts.push({ node, original: node.data });
+      }
+    }
+    return { inputs, marks, texts, styled: holder !== null && hasStyledMark(holder), placeholder: inputs[0].getAttribute("placeholder") };
+  }
+
+  /** CSS의 ::before, ::after로 붙인 필수 표시. 글자로 또 붙이지 않도록 확인 */
+  function hasStyledMark(holder) {
+    return [holder, ...holder.querySelectorAll("*")].some((el) =>
+      ["::before", "::after"].some((pseudo) => MARK_ONLY.test(getComputedStyle(el, pseudo).content.replace(/^"|"$/g, "").trim())),
+    );
+  }
+
+  function findMark(optional) {
+    const saved = [...labels.values()].filter(Boolean);
+    const element = saved.flatMap(({ marks }) => marks).find((mark) => OPTIONAL.test(mark.textContent) === optional);
+    if (element) {
+      const copy = element.cloneNode(true);
+      copy.removeAttribute("id");
+      return copy;
+    }
+    const text = saved
+      .flatMap(({ texts }) => texts.map(({ original }) => original.match(MARK_SUFFIX)?.[0].trim()))
+      .find((mark) => mark && OPTIONAL.test(mark) === optional);
+    if (!text && optional) return null;
+    const span = document.createElement("span");
+    span.textContent = text ?? "(필수)";
+    return span;
+  }
+
+  function applyField({ key, label, originalLabel, required }) {
+    const saved = labels.get(key);
+    if (!saved) return;
+    const renamed = label !== originalLabel;
+
+    saved.added?.remove();
+    saved.added = null;
+    saved.texts.forEach(({ node, original }, i) => {
+      const suffix = original.match(MARK_SUFFIX)?.[0] ?? original.match(/\s*$/)[0];
+      const name = original.slice(0, original.length - suffix.length);
+      node.data = (!renamed ? name : i === 0 ? original.match(/^\s*/)[0] + label : "") + (/\s/.test(suffix) ? " " : "");
+    });
+    // HTML의 CSS가 hidden 속성보다 우선할 수 있어 important로 숨김
+    saved.marks.forEach((mark) => mark.style.setProperty("display", "none", "important"));
+    const mark = required ? requiredMark : optionalMark;
+    if (mark && saved.texts.length > 0 && !saved.styled) {
+      saved.added = mark.cloneNode(true);
+      if (saved.marks.length > 0) {
+        saved.marks[0].before(saved.added);
+      } else {
+        const last = saved.texts.at(-1).node;
+        last.data = last.data.trimEnd() + " ";
+        last.after(saved.added);
+      }
+    }
+    if (saved.texts.length === 0) {
+      // 이름이 입력칸 안에만 있는 HTML
+      if (renamed) saved.inputs[0].setAttribute("placeholder", label);
+      else if (saved.placeholder !== null) saved.inputs[0].setAttribute("placeholder", saved.placeholder);
+      else saved.inputs[0].removeAttribute("placeholder");
+    }
+    // 여러 개 선택은 required를 붙이면 모두 선택해야 하므로 제외
+    const each = saved.inputs[0].type !== "checkbox" || saved.inputs.length === 1;
+    saved.inputs.forEach((input) => (input.required = required && each));
+  }
+
+  /** 등록한 HTML의 스타일과 스크립트가 닿지 않도록 닫힌 Shadow DOM 사용 */
+  function createConsent() {
+    const host = document.createElement("div");
+    const styles = { all: "initial", display: "block", width: "100%", "box-sizing": "border-box", margin: "16px 0", flex: "0 0 100%", "grid-column": "1 / -1" };
+    for (const [name, value] of Object.entries(styles)) host.style.setProperty(name, value, "important");
+    const root = host.attachShadow({ mode: "closed" });
+    // 바뀌지 않는 틀. 설정 값은 아래에서 글자로만 넣음
+    root.innerHTML = `
+      <style>
+        section { padding: 14px 16px; border: 1px solid #d4d7dd; border-radius: 12px; background: #fff; color: #17191d; font: 14px/1.6 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
+        label { display: flex; gap: 9px; align-items: flex-start; font-weight: 600; cursor: pointer; }
+        input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: #17191d; }
+        details { margin: 4px 0 0 27px; color: #5d626b; font-size: 13px; }
+        summary { cursor: pointer; }
+        dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; }
+        dt { font-weight: 600; } dd { margin: 0; } p { margin: 8px 0 0; }
+        .marketing { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eceef1; }
+        [hidden] { display: none; }
+      </style>
+      <section aria-label="개인정보 동의">
+        <label><input type="checkbox" id="privacy">개인정보 수집 및 이용 동의 (필수)</label>
+        <details>
+          <summary>자세히 보기</summary>
+          <dl><dt>목적</dt><dd id="purpose"></dd><dt>항목</dt><dd id="items"></dd><dt>보유 기간</dt><dd id="retention"></dd></dl>
+          <p>동의를 거부할 수 있으며, 거부하면 신청할 수 없습니다.</p>
+        </details>
+        <label class="marketing"><input type="checkbox" id="marketing">광고성 정보 수신 동의 (선택)</label>
+      </section>`;
+
+    const button = form.querySelector(SUBMIT);
+    if (button) {
+      // 버튼만 감싼 태그가 있으면 그 앞에 표시
+      let place = button;
+      while (place.parentElement !== form && !place.parentElement.querySelector(INPUTS)) place = place.parentElement;
+      place.before(host);
+    } else {
+      form.append(host);
+    }
+    return root;
+  }
+
+  /** 아래에 깔린 색 위에 배경색을 칠한 결과. 그라데이션은 첫 번째 색 사용 */
+  function paint(under, element) {
+    const { backgroundColor, backgroundImage } = getComputedStyle(element);
+    const gradient = backgroundImage.includes("gradient(") ? backgroundImage.match(/(?:rgba?|oklch|oklab|lch|lab|color)\([^()]*\)/)?.[0] : null;
+    return [backgroundColor, gradient].filter(Boolean).reduce(mix, under);
+  }
+
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  function mix(under, color) {
+    for (const fill of [`rgb(${under})`, color]) {
+      context.fillStyle = fill;
+      context.fillRect(0, 0, 1, 1);
+    }
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }
+
+  function sendTheme() {
+    let page = [document.documentElement, document.body].reduce(paint, [255, 255, 255]);
+    let card = page;
+    const parents = [];
+    for (let el = form; el && el !== document.body; el = el.parentElement) parents.unshift(el);
+    for (const el of parents) {
+      const { width, height } = el.getBoundingClientRect();
+      card = paint(card, el);
+      // 화면을 가득 채운 태그의 색은 카드가 아니라 바탕색
+      if (width >= innerWidth - 1 && height >= innerHeight * 0.9) page = card;
+    }
+    const button = form.querySelector(SUBMIT);
+    const buttonColor = button ? paint(card, button) : card;
+    const buttonText = button ? mix(buttonColor, getComputedStyle(button).color) : buttonColor;
+    // 격리된 iframe은 부모의 주소를 알 수 없어 대상을 *로 지정. 색만 전달
+    parent.postMessage({ type: "leadmagnet:theme", page, card, button: buttonColor, buttonText }, "*");
+  }
+
+  function apply(settings) {
+    if (!form && !start()) return;
+    if (labels.size === 0) {
+      settings.fields.forEach(({ key }) => labels.set(key, remember(key)));
+      requiredMark = findMark(false);
+      optionalMark = findMark(true);
+      sendTheme();
+    }
+    settings.fields.forEach(applyField);
+    consent.getElementById("purpose").textContent = settings.purpose;
+    consent.getElementById("items").textContent = settings.fields.map((field) => field.label).join(", ");
+    consent.getElementById("retention").textContent = settings.retention;
+    consent.querySelector(".marketing").hidden = !settings.marketing;
+  }
+
+  addEventListener("message", (event) => {
+    if (event.source === parent && parent !== window && event.data?.type === "leadmagnet:settings") apply(event.data);
+  });
+})();

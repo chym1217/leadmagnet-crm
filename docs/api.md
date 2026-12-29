@@ -225,26 +225,222 @@
 
 `GET /api/admin/templates/{id}/preview`
 
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `form` | `true`, `false` | 아니요 | `true`면 캠페인의 표시 이름과 개인정보 동의 영역을 표시하는 스크립트를 함께 보냅니다. 기본값은 `false`입니다. |
+
 응답 `200`. 등록한 HTML을 `text/html`로 보냅니다. 응답의 `Content-Security-Policy` 헤더가 관리자 정보 접근과 외부 통신을 막으므로, 주소를 직접 열어도 격리됩니다.
 
 | 상태 코드 | `code` | 언제 |
 |---|---|---|
 | 404 | `TEMPLATE_NOT_FOUND` | 템플릿이 없습니다. |
 
-### 캠페인과 신청자
+### 캠페인 목록
+
+`GET /api/admin/campaigns`
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `q` | 문자열 | 아니요 | 캠페인 이름이나 템플릿 이름 검색 |
+| `status` | `DRAFT`, `OPEN`, `CLOSED` | 아니요 | 신청 폼의 상태. 없으면 전체를 조회합니다. |
+| `templateId` | 숫자 | 아니요 | 이 템플릿을 사용한 캠페인만 조회합니다. |
+| `page` | 숫자 | 아니요 | 페이지. 1부터 시작하고 기본값은 1입니다. |
+| `size` | 10, 20, 50 | 아니요 | 한 페이지의 개수. 기본값은 10입니다. |
+
+응답 `200`. 최근에 만든 순서입니다.
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "name": "1월 인스타 성장 가이드",
+      "status": "OPEN",
+      "templateName": "가이드 신청 양식",
+      "channels": ["INSTAGRAM", "YOUTUBE"],
+      "createdAt": "2026-12-29T09:00:00Z"
+    }
+  ],
+  "page": 1,
+  "size": 10,
+  "total": 1
+}
+```
+
+| 응답 값 | 설명 |
+|---|---|
+| `status` | `DRAFT` 준비 중, `OPEN` 공개, `CLOSED` 중지 |
+| `channels` | 배포 링크를 만든 채널 |
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_PAGE` | `page`나 `size`가 허용한 값이 아닙니다. |
+| 400 | `BAD_REQUEST` | `status`나 `templateId`의 형식이 올바르지 않습니다. |
+
+### 캠페인 만들기
+
+`POST /api/admin/campaigns`
+
+캠페인과 신청 폼을 함께 만듭니다. 입력칸은 템플릿에서 복사하고, 신청 폼의 상태는 `DRAFT`입니다.
+
+```json
+{ "name": "1월 인스타 성장 가이드", "templateId": 1 }
+```
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `name` | 문자열, 50자까지 | 예 | 캠페인 이름 |
+| `templateId` | 숫자 | 예 | 사용할 템플릿 |
+
+응답 `201`. [캠페인 상세](#캠페인-상세)와 같습니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_INPUT` | 이름이나 템플릿이 없거나, 이름이 50자를 넘습니다. |
+| 404 | `TEMPLATE_NOT_FOUND` | 템플릿이 없습니다. |
+| 409 | `TEMPLATE_INACTIVE` | 사용을 중지한 템플릿입니다. |
+
+### 캠페인 상세
+
+`GET /api/admin/campaigns/{id}`
+
+응답 `200`
+
+```json
+{
+  "id": 1,
+  "name": "1월 인스타 성장 가이드",
+  "status": "DRAFT",
+  "templateId": 1,
+  "templateName": "가이드 신청 양식",
+  "createdAt": "2026-12-29T09:00:00Z"
+}
+```
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 404 | `CAMPAIGN_NOT_FOUND` | 캠페인이 없습니다. `/api/admin/campaigns/{id}` 아래의 모든 요청에 적용됩니다. |
+
+### 캠페인 이름 수정
+
+`PATCH /api/admin/campaigns/{id}`
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `name` | 문자열, 50자까지 | 예 | 캠페인 이름 |
+
+응답 `200`. [캠페인 상세](#캠페인-상세)와 같습니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_INPUT` | 이름이 없거나 50자를 넘습니다. |
+
+### 캠페인의 HTML 바꾸기
+
+`PUT /api/admin/campaigns/{id}/template`
+
+신청 폼을 처음 공개하기 전까지만 바꿀 수 있습니다. 입력칸은 새 템플릿에 맞춰 다시 만들고, 나머지 설정은 유지합니다.
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `templateId` | 숫자 | 예 | 사용할 템플릿 |
+
+응답 `200`. [신청 폼 설정 조회](#신청-폼-설정-조회)와 같습니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_INPUT` | `templateId`가 없습니다. |
+| 404 | `TEMPLATE_NOT_FOUND` | 템플릿이 없습니다. |
+| 409 | `ALREADY_PUBLISHED` | 한 번이라도 공개한 신청 폼입니다. |
+| 409 | `TEMPLATE_INACTIVE` | 사용을 중지한 템플릿입니다. |
+
+### 신청 폼 설정 조회
+
+`GET /api/admin/campaigns/{id}/form`
+
+응답 `200`
+
+```json
+{
+  "status": "DRAFT",
+  "published": false,
+  "templateId": 1,
+  "templateName": "가이드 신청 양식",
+  "fields": [
+    { "key": "email", "label": "이메일", "originalLabel": "이메일", "kind": "EMAIL", "inputType": "email", "options": [], "required": true }
+  ],
+  "completionMessage": "신청해 주셔서 감사합니다.",
+  "resourceUrl": "https://example.com/guide",
+  "privacyPurpose": "무료 자료 제공 및 안내",
+  "retentionMonths": 12,
+  "marketingEnabled": true
+}
+```
+
+| 응답 값 | 설명 |
+|---|---|
+| `published` | 한 번이라도 공개했는지 여부. `true`면 HTML과 입력칸의 종류를 바꿀 수 없습니다. |
+| `fields[].originalLabel` | HTML에 적힌 이름 |
+| `resourceUrl` | 신청 완료 화면의 자료 링크. 없으면 `null`입니다. |
+
+### 신청 폼 설정 저장
+
+`PUT /api/admin/campaigns/{id}/form`
+
+```json
+{
+  "fields": [{ "key": "email", "label": "이메일", "kind": "EMAIL", "required": true }],
+  "completionMessage": "신청해 주셔서 감사합니다.",
+  "resourceUrl": "https://example.com/guide",
+  "privacyPurpose": "무료 자료 제공 및 안내",
+  "retentionMonths": 12,
+  "marketingEnabled": true
+}
+```
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `fields` | 배열 | 예 | HTML에서 찾은 입력칸 전체. 추가하거나 뺄 수 없습니다. |
+| `fields[].label` | 문자열, 50자까지 | 예 | 표시 이름 |
+| `fields[].kind` | `NAME`, `EMAIL`, `PHONE`, `ETC` | 예 | `ETC`를 뺀 종류는 각각 한 칸에만 지정할 수 있습니다. 선택하는 칸은 `ETC`만 사용할 수 있습니다. |
+| `fields[].required` | `true`, `false` | 예 | 필수 여부 |
+| `completionMessage` | 문자열, 300자까지 | 예 | 신청 완료 문구 |
+| `resourceUrl` | `http://`나 `https://` 주소, 1000자까지 | 아니요 | 자료 링크 |
+| `privacyPurpose` | 문자열, 200자까지 | 예 | 개인정보 수집 목적 |
+| `retentionMonths` | 6, 12, 36 | 예 | 개인정보 보유 기간(개월) |
+| `marketingEnabled` | `true`, `false` | 예 | 광고 수신 동의를 받을지 여부 |
+
+응답 `200`. [신청 폼 설정 조회](#신청-폼-설정-조회)와 같습니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_INPUT` | 필수 값이 없거나, 길이나 주소 형식이 올바르지 않습니다. |
+| 400 | `INVALID_FORM` | 입력칸이 HTML과 다르거나, 종류나 보유 기간이 허용한 값이 아닙니다. |
+| 409 | `KIND_LOCKED` | 공개한 적이 있는 신청 폼에서 입력칸의 종류를 바꾸려고 합니다. |
+| 409 | `CONTACT_REQUIRED` | 공개 중인 신청 폼에서 필수인 이메일과 연락처가 모두 없어집니다. |
+
+### 신청 폼 공개와 중지
+
+`PATCH /api/admin/campaigns/{id}/form/status`
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `status` | `OPEN`, `CLOSED` | 예 | `OPEN` 공개, `CLOSED` 중지 |
+
+응답 `200`. [신청 폼 설정 조회](#신청-폼-설정-조회)와 같습니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_INPUT`, `BAD_REQUEST` | `status`가 없거나 허용한 값이 아닙니다. |
+| 409 | `CONTACT_REQUIRED` | 필수로 받는 이메일이나 연락처가 없습니다. |
+| 409 | `INVALID_STATUS` | 준비 중인 신청 폼을 중지하거나, 준비 중으로 되돌리려고 합니다. |
+
+### 신청자
 
 > 작성 예정입니다. 아래는 설계한 목록이며 아직 구현하지 않았습니다.
 
 | 기능 | 요청 | 오류 |
 |---|---|---|
-| 캠페인 목록 | `GET /api/admin/campaigns` | 400 |
-| 캠페인 만들기 | `POST /api/admin/campaigns` | 400, 404, 409 |
-| 캠페인 상세 | `GET /api/admin/campaigns/{id}` | 404 |
-| 캠페인 이름 수정 | `PATCH /api/admin/campaigns/{id}` | 400, 404 |
-| 캠페인의 HTML 바꾸기 | `PUT /api/admin/campaigns/{id}/template` | 404, 409 |
-| 폼 설정 조회 | `GET /api/admin/campaigns/{id}/form` | 404 |
-| 폼 설정 저장 | `PUT /api/admin/campaigns/{id}/form` | 400, 409 |
-| 폼 공개와 중지 | `PATCH /api/admin/campaigns/{id}/form/status` | 409 |
 | 신청자 목록 | `GET /api/admin/campaigns/{id}/leads` | 400, 404 |
 | 신청자 상세 | `GET /api/admin/leads/{id}` | 404 |
 
@@ -261,12 +457,43 @@
 
 ## 배포 링크
 
-> 작성 예정입니다. 아래는 설계한 목록이며 아직 구현하지 않았습니다.
+### 배포 링크 목록
 
-| 기능 | 요청 | 오류 |
+`GET /api/admin/campaigns/{id}/links`
+
+응답 `200`. 만든 링크만 포함합니다.
+
+```json
+[
+  { "channel": "INSTAGRAM", "code": "KjPdtF7tgx", "path": "/f/KjPdtF7tgx", "createdAt": "2026-12-29T09:00:00Z" }
+]
+```
+
+| 응답 값 | 설명 |
+|---|---|
+| `channel` | `INSTAGRAM`, `X`, `YOUTUBE`, `THREADS` 중 하나 |
+| `path` | 신청 폼 주소의 경로. 앞에 서비스 주소를 붙여 사용합니다. |
+
+| 상태 코드 | `code` | 언제 |
 |---|---|---|
-| 링크 목록 | `GET /api/admin/campaigns/{id}/links` | 404 |
-| 링크 만들기 | `POST /api/admin/campaigns/{id}/links` | 400 |
+| 404 | `CAMPAIGN_NOT_FOUND` | 캠페인이 없습니다. |
+
+### 배포 링크 만들기
+
+`POST /api/admin/campaigns/{id}/links`
+
+채널마다 하나씩 만듭니다. 신청 폼을 공개하기 전에도 만들 수 있습니다.
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `channel` | `INSTAGRAM`, `X`, `YOUTUBE`, `THREADS` | 예 | 배포할 채널 |
+
+새로 만들면 `201`, 이미 있으면 있던 링크를 `200`으로 응답합니다. 응답 값은 목록의 항목 하나와 같습니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_INPUT`, `BAD_REQUEST` | `channel`이 없거나 허용한 값이 아닙니다. |
+| 404 | `CAMPAIGN_NOT_FOUND` | 캠페인이 없습니다. |
 
 ## 성과 조회
 

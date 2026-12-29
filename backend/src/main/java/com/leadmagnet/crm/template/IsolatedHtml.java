@@ -1,8 +1,11 @@
 package com.leadmagnet.crm.template;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +28,9 @@ public final class IsolatedHtml {
 	private static final Pattern DOCTYPE = Pattern.compile("^(?:\\s|<!--.*?-->)*<!doctype[^>]*>",
 			Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
+	/** 표시 이름과 동의 영역을 넣는 스크립트 */
+	private static final String FORM_RUNTIME = "<script>" + read("form-runtime.js") + "</script>";
+
 	private IsolatedHtml() {
 	}
 
@@ -38,12 +44,30 @@ public final class IsolatedHtml {
 			.body(html);
 	}
 
+	/** 신청 폼으로 표시할 HTML. 원본은 고치지 않고 내보낼 때만 연결 스크립트 추가 */
+	public static ResponseEntity<String> form(String html) {
+		return response(insert(html, FORM_RUNTIME));
+	}
+
 	/** 저장하기 전에 화면에서 바로 표시할 HTML. 응답 헤더를 쓸 수 없어 meta 태그로 외부 통신 차단 */
 	public static String inline(String html) {
-		String meta = "<meta http-equiv=\"Content-Security-Policy\" content=\"" + CONTENT_POLICY + "\">";
+		return insert(html, "<meta http-equiv=\"Content-Security-Policy\" content=\"" + CONTENT_POLICY + "\">");
+	}
+
+	/** 등록한 HTML의 스크립트보다 먼저 실행되도록 맨 앞에 추가 */
+	private static String insert(String html, String tag) {
 		Matcher doctype = DOCTYPE.matcher(html);
 		int position = doctype.find() ? doctype.end() : 0;
-		return html.substring(0, position) + meta + html.substring(position);
+		return html.substring(0, position) + tag + html.substring(position);
+	}
+
+	private static String read(String file) {
+		try {
+			return new ClassPathResource(file).getContentAsString(StandardCharsets.UTF_8);
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 }

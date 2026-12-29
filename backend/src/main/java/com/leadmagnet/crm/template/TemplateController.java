@@ -95,10 +95,12 @@ public class TemplateController {
 		return DetailResponse.of(service.changeActive(id, request.active()));
 	}
 
-	@Operation(summary = "템플릿 미리보기", description = "격리한 HTML로 응답")
+	@Operation(summary = "템플릿 미리보기", description = "격리한 HTML로 응답. form=true면 캠페인 설정을 표시하는 스크립트 포함")
 	@GetMapping("/{id}/preview")
-	public ResponseEntity<String> preview(@PathVariable Long id) {
-		return IsolatedHtml.response(service.get(id).getHtml());
+	public ResponseEntity<String> preview(@PathVariable Long id,
+			@RequestParam(defaultValue = "false") boolean form) {
+		String html = service.get(id).getHtml();
+		return form ? IsolatedHtml.form(html) : IsolatedHtml.response(html);
 	}
 
 	private static String suggestedName(HtmlAnalysis analysis, HtmlFile file) {

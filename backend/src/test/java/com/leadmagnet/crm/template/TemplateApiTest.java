@@ -103,6 +103,13 @@ class TemplateApiTest {
 					"http");
 		});
 		assertThat(client.get(TEMPLATES).raw().headers().allValues("X-Frame-Options")).containsExactly("DENY");
+
+		// 신청 폼으로 표시할 때도 격리는 같고, 연결 스크립트는 등록한 HTML보다 먼저 실행
+		var form = client.get(TEMPLATES + "/" + id + "/preview?form=true").raw();
+		assertThat(form.headers().firstValue("Content-Security-Policy"))
+			.isEqualTo(headers.firstValue("Content-Security-Policy"));
+		assertThat(form.headers().allValues("X-Frame-Options")).containsExactly("SAMEORIGIN");
+		assertThat(form.body()).startsWith("<!doctype html><script>").endsWith(HTML.substring("<!doctype html>".length()));
 	}
 
 	@Test

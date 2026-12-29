@@ -31,6 +31,16 @@ public class TemplateService {
 			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TEMPLATE_NOT_FOUND", "템플릿을 찾을 수 없습니다."));
 	}
 
+	/** 새 캠페인에서 선택할 수 있는 템플릿 */
+	@Transactional(readOnly = true)
+	public Template getActive(Long id) {
+		Template template = get(id);
+		if (!template.isActive()) {
+			throw new ApiException(HttpStatus.CONFLICT, "TEMPLATE_INACTIVE", "사용을 중지한 템플릿입니다. 다른 템플릿을 선택해 주세요.");
+		}
+		return template;
+	}
+
 	@Transactional
 	public Template changeActive(Long id, boolean active) {
 		Template template = get(id);

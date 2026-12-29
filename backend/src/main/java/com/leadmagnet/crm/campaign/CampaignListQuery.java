@@ -32,7 +32,7 @@ public class CampaignListQuery {
 
 	/** @param channels 배포 링크를 만든 채널 */
 	public record Item(Long id, String name, FormStatus status, String templateName, List<Channel> channels,
-			Instant createdAt) {
+			long leadCount, Instant createdAt) {
 	}
 
 	public PageResponse<Item> find(PageQuery query, FormStatus status, Long templateId) {
@@ -45,7 +45,8 @@ public class CampaignListQuery {
 			.single();
 		List<Item> items = jdbc.sql("""
 				SELECT c.id, c.name, f.status, t.name AS template_name, c.created_at,
-				       (SELECT GROUP_CONCAT(l.channel) FROM links l WHERE l.form_id = f.id) AS channels
+				       (SELECT GROUP_CONCAT(l.channel) FROM links l WHERE l.form_id = f.id) AS channels,
+				       (SELECT COUNT(*) FROM leads d WHERE d.form_id = f.id) AS lead_count
 				""" + FROM + "ORDER BY c.id DESC LIMIT :size OFFSET :offset")
 			.param("like", query.like())
 			.param("status", statusName)
@@ -54,7 +55,7 @@ public class CampaignListQuery {
 			.param("offset", query.offset())
 			.query((rs, row) -> new Item(rs.getLong("id"), rs.getString("name"),
 					FormStatus.valueOf(rs.getString("status")), rs.getString("template_name"),
-					channels(rs.getString("channels")),
+					channels(rs.getString("channels")), rs.getLong("lead_count"),
 					rs.getObject("created_at", LocalDateTime.class).toInstant(ZoneOffset.UTC)))
 			.list();
 		return new PageResponse<>(items, query.page(), query.size(), total);

@@ -23,7 +23,9 @@ function csrfToken() {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // 파일을 올릴 때는 브라우저가 형식을 직접 지정
+  const file = body instanceof FormData;
+  if (body !== undefined && !file) headers["Content-Type"] = "application/json";
   if (method !== "GET") {
     // 토큰 쿠키가 없으면 조회 요청으로 먼저 발급
     if (!csrfToken()) await fetch("/api/admin/auth/me");
@@ -32,7 +34,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   let response: Response;
   try {
-    response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(path, { method, headers, body: body === undefined || file ? body : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, { code: "NETWORK", message: "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요." });
   }
@@ -53,4 +55,5 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
+  patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
 };

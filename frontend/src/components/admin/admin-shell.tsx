@@ -81,7 +81,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           로그아웃하지 못했습니다. 다시 시도해 주세요.
         </p>
       )}
-      <main className="mx-auto max-w-300 px-4 pt-7 pb-16 sm:px-6 sm:pt-11">{children}</main>
+      <main className="mx-auto max-w-300 px-4 pt-6 pb-14 text-sm sm:px-6 sm:pt-8">{children}</main>
     </>
   );
 }

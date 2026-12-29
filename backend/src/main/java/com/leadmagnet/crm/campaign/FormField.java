@@ -73,7 +73,7 @@ public class FormField {
 	}
 
 	/** 선택하는 칸의 값은 이름, 이메일, 연락처로 저장할 수 없음 */
-	boolean isChoice() {
+	public boolean isChoice() {
 		return CHOICE_TYPES.contains(inputType);
 	}
 

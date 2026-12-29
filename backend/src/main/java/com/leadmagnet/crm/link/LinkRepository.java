@@ -10,6 +10,8 @@ public interface LinkRepository extends JpaRepository<Link, Long> {
 
 	Optional<Link> findByFormIdAndChannel(Long formId, Channel channel);
 
+	Optional<Link> findByCode(String code);
+
 	boolean existsByCode(String code);
 
 }

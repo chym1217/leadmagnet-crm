@@ -85,7 +85,7 @@ public class Form {
 
 	void requireNeverPublished() {
 		if (isPublished()) {
-			throw conflict("ALREADY_PUBLISHED", "공개한 뒤에는 HTML을 바꿀 수 없습니다. 새 캠페인을 만들어 주세요.");
+			throw conflict("ALREADY_PUBLISHED", "공개한 뒤에는 템플릿을 변경할 수 없습니다. 새 캠페인을 만들어 주세요.");
 		}
 	}
 

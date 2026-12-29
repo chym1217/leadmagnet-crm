@@ -36,6 +36,7 @@ import org.springframework.security.web.header.writers.frameoptions.XFrameOption
 import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter.XFrameOptionsMode;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,8 +45,10 @@ public class SecurityConfig {
 
 	private static final String[] SWAGGER_PATHS = { "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**" };
 
-	private static final RequestMatcher PREVIEW = PathPatternRequestMatcher.withDefaults()
-		.matcher(HttpMethod.GET, "/api/admin/templates/*/preview");
+	/** 우리 화면의 iframe에 표시하는 등록 HTML. 관리자 미리보기와 공개 폼 */
+	private static final RequestMatcher ISOLATED_HTML = new OrRequestMatcher(
+			PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/admin/templates/*/preview"),
+			PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/public/forms/*/html"));
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokenRepository,
@@ -61,10 +64,10 @@ public class SecurityConfig {
 		})
 			// 토큰을 LEADMAGNET-XSRF-TOKEN 쿠키로 보내고 X-XSRF-TOKEN 헤더로 확인. 공개 API는 로그인 정보를 쓰지 않아 제외
 			.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository).ignoringRequestMatchers("/api/public/**"))
-			// 미리보기만 관리자 화면의 iframe에 표시 허용
+			// 등록한 HTML만 같은 주소의 iframe에 표시 허용
 			.headers(headers -> headers.frameOptions(FrameOptionsConfig::disable)
-				.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(PREVIEW, new XFrameOptionsHeaderWriter(XFrameOptionsMode.SAMEORIGIN)))
-				.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(PREVIEW), new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY))))
+				.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(ISOLATED_HTML, new XFrameOptionsHeaderWriter(XFrameOptionsMode.SAMEORIGIN)))
+				.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(ISOLATED_HTML), new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY))))
 			.securityContext(context -> context.securityContextRepository(contextRepository))
 			.exceptionHandling(exceptions -> exceptions
 				.authenticationEntryPoint((request, response, e) -> write(jsonMapper, response, 401,

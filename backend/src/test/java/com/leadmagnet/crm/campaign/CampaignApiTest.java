@@ -251,9 +251,9 @@ class CampaignApiTest {
 	}
 
 	@Test
-	@DisplayName("공개하기 전에는 HTML을 바꿀 수 있고, 입력칸은 새로 만들고 다른 설정은 유지")
+	@DisplayName("공개하기 전에는 템플릿을 변경할 수 있고, 입력칸은 새로 만들고 다른 설정은 유지")
 	void changesTemplate() {
-		String path = campaign("HTML 바꾸기");
+		String path = campaign("템플릿 변경");
 		Map<String, Object> settings = settings(path);
 		settings.put("completionMessage", "유지할 문구");
 		client.put(path + "/form", settings);

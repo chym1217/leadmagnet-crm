@@ -1,17 +1,19 @@
 // 등록한 HTML을 신청 폼으로 표시할 때 함께 넣는 스크립트. 격리된 iframe 안에서 실행
 // 화면이 보낸 캠페인 설정으로 표시 이름과 필수 여부를 바꾸고, 신청 버튼 위에 개인정보 동의 영역을 표시
-// 완료 화면이 같은 분위기로 보이도록 폼의 색을 화면에 전달
+// 신청 버튼을 누르면 입력한 값을 모아 화면에 전달하고, 완료 화면이 같은 분위기로 보이도록 폼의 색도 전달
 (() => {
   "use strict";
   document.currentScript.remove();
   const INPUTS = "input:not([type=submit],[type=button],[type=reset],[type=image],[type=hidden]),select,textarea";
-  const SUBMIT = "button[type=submit],button:not([type]),input[type=submit],input[type=image]";
   const MARK = "[(\\[]?\\s*(?:필수|선택|required|optional|\\*)\\s*[)\\]]?";
   const MARK_ONLY = new RegExp(`^${MARK}$`, "i");
   const MARK_SUFFIX = /\s*(?:[(\[]\s*(?:필수|선택|required|optional)\s*[)\]]|\*+)\s*$/i;
   const OPTIONAL = /선택|optional/i;
 
   let form;
+  let button;
+  let settings;
+  let sending = false;
   let consent;
   const labels = new Map();
   /** 모든 칸에 똑같이 쓸 표시. HTML에 있는 표시의 모양을 따르고, 없으면 필수만 글자로 표시 */
@@ -21,8 +23,21 @@
   function start() {
     form = [...document.querySelectorAll("form")].find((candidate) => candidate.querySelector(INPUTS));
     if (!form) return false;
+    button = findButton();
     consent = createConsent();
     return true;
+  }
+
+  /** 신청 버튼. submit 버튼이 없으면 마지막 버튼을 사용하고, 버튼이 없으면 추가 */
+  function findButton() {
+    const buttons = [...form.elements, ...form.querySelectorAll("input[type=image]")].filter((el) => ["submit", "image", "button"].includes(el.type));
+    const found = buttons.find((el) => el.type !== "button") ?? buttons.at(-1);
+    if (found) return found;
+    const added = document.createElement("button");
+    added.type = "submit";
+    added.textContent = "신청하기";
+    form.append(added);
+    return added;
   }
 
   const inputsOf = (key) => [...form.querySelectorAll(INPUTS)].filter((input) => (input.getAttribute("name") ?? "").trim() === key);
@@ -133,6 +148,7 @@
         dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; }
         dt { font-weight: 600; } dd { margin: 0; } p { margin: 8px 0 0; }
         .marketing { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eceef1; }
+        .error { margin-top: 10px; color: #b42318; font-weight: 600; white-space: pre-line; }
         [hidden] { display: none; }
       </style>
       <section aria-label="개인정보 동의">
@@ -143,10 +159,10 @@
           <p>동의를 거부할 수 있으며, 거부하면 신청할 수 없습니다.</p>
         </details>
         <label class="marketing"><input type="checkbox" id="marketing">광고성 정보 수신 동의 (선택)</label>
+        <p class="error" id="error" role="alert" hidden></p>
       </section>`;
 
-    const button = form.querySelector(SUBMIT);
-    if (button) {
+    if (form.contains(button)) {
       // 버튼만 감싼 태그가 있으면 그 앞에 표시
       let place = button;
       while (place.parentElement !== form && !place.parentElement.querySelector(INPUTS)) place = place.parentElement;
@@ -184,15 +200,15 @@
       // 화면을 가득 채운 태그의 색은 카드가 아니라 바탕색
       if (width >= innerWidth - 1 && height >= innerHeight * 0.9) page = card;
     }
-    const button = form.querySelector(SUBMIT);
-    const buttonColor = button ? paint(card, button) : card;
-    const buttonText = button ? mix(buttonColor, getComputedStyle(button).color) : buttonColor;
+    const buttonColor = paint(card, button);
+    const buttonText = mix(buttonColor, getComputedStyle(button).color);
     // 격리된 iframe은 부모의 주소를 알 수 없어 대상을 *로 지정. 색만 전달
     parent.postMessage({ type: "leadmagnet:theme", page, card, button: buttonColor, buttonText }, "*");
   }
 
-  function apply(settings) {
+  function apply(next) {
     if (!form && !start()) return;
+    settings = next;
     if (labels.size === 0) {
       settings.fields.forEach(({ key }) => labels.set(key, remember(key)));
       requiredMark = findMark(false);
@@ -206,7 +222,95 @@
     consent.querySelector(".marketing").hidden = !settings.marketing;
   }
 
+  const isChecked = (id) => consent.getElementById(id).checked;
+
+  /** 입력칸의 name마다 고르거나 입력한 값의 목록 */
+  function collect() {
+    const valuesOf = (input) => {
+      if (input.type === "radio" || input.type === "checkbox") return input.checked ? [input.value] : [];
+      if (input.tagName === "SELECT") return [...input.selectedOptions].map((option) => option.value);
+      return [input.value];
+    };
+    return Object.fromEntries(settings.fields.map(({ key }) => [key, inputsOf(key).flatMap(valuesOf).filter((value) => value.trim())]));
+  }
+
+  function showError(message) {
+    const error = consent.getElementById("error");
+    error.textContent = message;
+    error.hidden = !message;
+  }
+
+  /** 같은 칸을 고치면 사라지는 오류. 브라우저의 입력 안내로도 표시 */
+  function invalidate(key, message) {
+    const [input] = inputsOf(key);
+    if (!input) return;
+    input.setCustomValidity(message);
+    const clear = () => input.setCustomValidity("");
+    inputsOf(key).forEach((each) => each.addEventListener("input", clear, { once: true }));
+  }
+
+  /** 입력 내용을 지우지 않고 신청 버튼만 잠금 */
+  let buttonContent;
+  function setSending(value) {
+    if (sending === value) return;
+    sending = value;
+    button.disabled = value;
+    const isInput = button.tagName === "INPUT";
+    if (value) {
+      buttonContent = isInput ? button.value : [...button.childNodes];
+      if (isInput) button.value = "신청하는 중";
+      else button.replaceChildren("신청하는 중");
+    } else if (isInput) button.value = buttonContent;
+    else button.replaceChildren(...buttonContent);
+  }
+
+  function submit() {
+    if (!settings?.open || sending) return;
+    showError("");
+    const answers = collect();
+    // 여러 개 선택은 브라우저가 필수 여부를 확인하지 않음
+    settings.fields
+      .filter(({ key, required }) => required && answers[key].length === 0 && inputsOf(key).length > 1)
+      .forEach(({ key }) => invalidate(key, "하나 이상 선택해 주세요."));
+    if (!form.reportValidity()) {
+      showError("입력한 내용을 확인해 주세요.");
+      return;
+    }
+    if (!isChecked("privacy")) {
+      showError("개인정보 수집 및 이용에 동의해 주세요.");
+      consent.getElementById("privacy").focus();
+      return;
+    }
+    setSending(true);
+    parent.postMessage({ type: "leadmagnet:submit", answers, privacyAgreed: true, marketingAgreed: settings.marketing && isChecked("marketing") }, "*");
+  }
+
+  function fail({ message, fieldErrors, resetConsent }) {
+    setSending(false);
+    const errors = settings.fields.filter(({ key }) => fieldErrors[key]);
+    errors.forEach(({ key }) => invalidate(key, fieldErrors[key]));
+    showError([message, ...errors.map(({ key, label }) => `${label}: ${fieldErrors[key]}`)].join("\n"));
+    if (resetConsent) consent.getElementById("privacy").checked = false;
+    if (errors.length > 0) form.reportValidity();
+    else consent.getElementById("error").scrollIntoView({ block: "center" });
+  }
+
+  // 등록한 HTML의 스크립트보다 먼저 받아, 가짜 완료 안내나 다른 전송이 실행되지 않도록 중단.
+  // Enter로 신청해도 브라우저가 신청 버튼의 click을 실행
+  addEventListener(
+    "click",
+    (event) => {
+      if (!button || !event.composedPath().includes(button)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      submit();
+    },
+    true,
+  );
+
   addEventListener("message", (event) => {
-    if (event.source === parent && parent !== window && event.data?.type === "leadmagnet:settings") apply(event.data);
+    if (event.source !== parent || parent === window) return;
+    if (event.data?.type === "leadmagnet:settings") apply(event.data);
+    if (event.data?.type === "leadmagnet:failure" && settings) fail(event.data);
   });
 })();

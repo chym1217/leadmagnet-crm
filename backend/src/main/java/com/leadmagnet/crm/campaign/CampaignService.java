@@ -1,9 +1,12 @@
 package com.leadmagnet.crm.campaign;
 
 import com.leadmagnet.crm.common.ApiException;
+import com.leadmagnet.crm.template.DetectedField;
 import com.leadmagnet.crm.template.Template;
 import com.leadmagnet.crm.template.TemplateService;
 import java.time.Clock;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +21,12 @@ public class CampaignService {
 
 	/** 화면 하나에 필요한 캠페인, 폼, 템플릿 */
 	public record CampaignForm(Campaign campaign, Form form, Template template) {
+
+		/** 입력칸의 name과 HTML에 적힌 이름 */
+		public Map<String, String> originalLabels() {
+			return template.getDetectedFields().stream().collect(Collectors.toMap(DetectedField::key, DetectedField::label));
+		}
+
 	}
 
 	public CampaignService(CampaignRepository campaigns, FormRepository forms, TemplateService templates, Clock clock) {
@@ -39,6 +48,18 @@ public class CampaignService {
 	@Transactional(readOnly = true)
 	public CampaignForm get(Long id) {
 		return withForm(id, forms.findByCampaignId(id).orElseThrow(CampaignService::notFound));
+	}
+
+	@Transactional(readOnly = true)
+	public CampaignForm getByFormId(Long formId) {
+		Form form = forms.findById(formId).orElseThrow(CampaignService::notFound);
+		return withForm(form.getCampaignId(), form);
+	}
+
+	public void requireExists(Long id) {
+		if (!campaigns.existsById(id)) {
+			throw notFound();
+		}
 	}
 
 	@Transactional

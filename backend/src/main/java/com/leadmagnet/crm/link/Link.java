@@ -43,6 +43,10 @@ public class Link {
 		return id;
 	}
 
+	public Long getFormId() {
+		return formId;
+	}
+
 	public Channel getChannel() {
 		return channel;
 	}

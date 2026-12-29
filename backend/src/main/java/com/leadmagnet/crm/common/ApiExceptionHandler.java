@@ -22,7 +22,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler(ApiException.class)
 	ResponseEntity<ApiError> business(ApiException e) {
-		return ResponseEntity.status(e.status()).body(ApiError.of(e.code(), e.getMessage()));
+		return ResponseEntity.status(e.status()).body(new ApiError(e.code(), e.getMessage(), e.fieldErrors()));
 	}
 
 	/** 예외 메시지에 신청자 정보가 섞일 수 있어 종류와 발생 위치만 기록 */

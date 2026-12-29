@@ -1,0 +1,82 @@
+package com.leadmagnet.crm.publicform;
+
+import com.leadmagnet.crm.campaign.CampaignService;
+import com.leadmagnet.crm.campaign.CampaignService.CampaignForm;
+import com.leadmagnet.crm.campaign.Form;
+import com.leadmagnet.crm.campaign.FormStatus;
+import com.leadmagnet.crm.common.ApiException;
+import com.leadmagnet.crm.lead.LeadStore;
+import com.leadmagnet.crm.lead.NewLead;
+import com.leadmagnet.crm.link.Link;
+import com.leadmagnet.crm.link.LinkRepository;
+import com.leadmagnet.crm.template.FieldKind;
+import com.leadmagnet.crm.visit.VisitRecorder;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+/** 배포 링크로 들어온 방문자의 요청 */
+@Service
+public class PublicFormService {
+
+	private final LinkRepository links;
+	private final CampaignService campaigns;
+	private final VisitRecorder visits;
+	private final LeadStore leads;
+
+	/** 방문자가 들어온 링크와 공개 중인 폼 */
+	public record OpenForm(Link link, CampaignForm campaign) {
+
+		Form form() {
+			return campaign.form();
+		}
+
+	}
+
+	/** @param saved 새로 저장했으면 true, 이미 신청했으면 false */
+	public record Submitted(boolean saved, Form form) {
+	}
+
+	public PublicFormService(LinkRepository links, CampaignService campaigns, VisitRecorder visits, LeadStore leads) {
+		this.links = links;
+		this.campaigns = campaigns;
+		this.visits = visits;
+		this.leads = leads;
+	}
+
+	/** 없는 링크와 공개하지 않은 폼은 구분하지 않고 같은 오류로 응답 */
+	public OpenForm open(String code) {
+		return links.findByCode(code)
+			.map(link -> new OpenForm(link, campaigns.getByFormId(link.getFormId())))
+			.filter(found -> found.form().getStatus() == FormStatus.OPEN)
+			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "FORM_NOT_AVAILABLE", "지금은 신청할 수 없습니다."));
+	}
+
+	public void visit(String code, String visitorId) {
+		visits.record(open(code).link().getId(), visitorId);
+	}
+
+	public Submitted submit(String code, String visitorId, Map<String, List<String>> sent, boolean privacyAgreed,
+			boolean marketingAgreed, String consentVersion) {
+		OpenForm found = open(code);
+		Form form = found.form();
+		AnswerReader.Result answers = AnswerReader.read(form.getFields(), sent);
+		if (!privacyAgreed) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "PRIVACY_REQUIRED", "개인정보 수집 및 이용에 동의해 주세요.");
+		}
+		String consentText = ConsentText.of(form);
+		// 방문자가 보지 않은 문구를 동의한 문구로 저장하지 않도록 확인
+		if (!ConsentText.version(consentText).equals(consentVersion)) {
+			throw new ApiException(HttpStatus.CONFLICT, "CONSENT_CHANGED", "개인정보 안내가 바뀌었습니다. 다시 확인하고 동의해 주세요.");
+		}
+		// 방문 기록이 실패했거나 운영자의 확인이라 빠진 경우에도 방문자 없이 신청만 남지 않도록 기록
+		visits.record(found.link().getId(), visitorId);
+		Map<FieldKind, String> contacts = answers.contacts();
+		boolean saved = leads.save(new NewLead(form.getId(), found.link().getId(), visitorId,
+				contacts.get(FieldKind.NAME), contacts.get(FieldKind.EMAIL), contacts.get(FieldKind.PHONE),
+				answers.answers(), consentText, form.isMarketingEnabled() ? marketingAgreed : null));
+		return new Submitted(saved, form);
+	}
+
+}

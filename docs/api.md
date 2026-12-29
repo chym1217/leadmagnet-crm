@@ -335,7 +335,7 @@
 |---|---|---|
 | 400 | `INVALID_INPUT` | 이름이 없거나 50자를 넘습니다. |
 
-### 캠페인의 HTML 바꾸기
+### 캠페인의 템플릿 변경
 
 `PUT /api/admin/campaigns/{id}/template`
 
@@ -435,25 +435,167 @@
 | 409 | `CONTACT_REQUIRED` | 필수로 받는 이메일이나 연락처가 없습니다. |
 | 409 | `INVALID_STATUS` | 준비 중인 신청 폼을 중지하거나, 준비 중으로 되돌리려고 합니다. |
 
-### 신청자
+### 신청자 목록
 
-> 작성 예정입니다. 아래는 설계한 목록이며 아직 구현하지 않았습니다.
+`GET /api/admin/campaigns/{id}/leads`
 
-| 기능 | 요청 | 오류 |
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `q` | 문자열 | 아니요 | 검색어 |
+| `searchBy` | `NAME`, `EMAIL`, `PHONE` | 아니요 | 검색할 항목. 비우면 이름, 이메일, 연락처에서 모두 찾습니다. |
+| `channel` | `INSTAGRAM`, `X`, `YOUTUBE`, `THREADS` | 아니요 | 신청한 채널. 여러 개는 쉼표로 잇습니다. 예: `INSTAGRAM,THREADS` |
+| `marketing` | `true`, `false` | 아니요 | 광고 수신 동의 여부 |
+| `page` | 숫자 | 아니요 | 1부터 시작. 기본값 `1` |
+| `size` | `20`, `50`, `100` | 아니요 | 기본값 `20` |
+
+응답 `200`. 최근에 신청한 순서입니다.
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "name": "홍길동",
+      "email": "hong@example.com",
+      "phone": "01012345678",
+      "answers": [{ "key": "topic", "label": "관심 있는 주제", "kind": "ETC", "values": ["영상 편집"] }],
+      "marketingAgreed": false,
+      "channel": "INSTAGRAM",
+      "createdAt": "2026-12-29T09:00:00Z"
+    }
+  ],
+  "page": 1,
+  "size": 20,
+  "total": 1,
+  "channelCounts": { "INSTAGRAM": 1, "X": 0, "YOUTUBE": 0, "THREADS": 0 }
+}
+```
+
+| 응답 값 | 설명 |
+|---|---|
+| `name`, `email`, `phone` | 받지 않았으면 `null` |
+| `answers` | 이름, 이메일, 연락처를 뺀 나머지 답변 |
+| `marketingAgreed` | 광고 수신 동의 여부. 동의를 받지 않는 신청 폼이면 `null` |
+| `channelCounts` | 채널별 신청자 수. 검색어와 동의 여부는 적용하고, `channel`은 적용하지 않습니다. |
+
+개인정보에 동의하지 않으면 신청할 수 없으므로, 목록의 신청자는 모두 개인정보에 동의했습니다.
+
+| 상태 코드 | `code` | 언제 |
 |---|---|---|
-| 신청자 목록 | `GET /api/admin/campaigns/{id}/leads` | 400, 404 |
-| 신청자 상세 | `GET /api/admin/leads/{id}` | 404 |
+| 400 | `INVALID_PAGE`, `BAD_REQUEST` | `page`, `size`, `searchBy`, `channel`, `marketing`이 허용한 값이 아닙니다. |
+| 404 | `CAMPAIGN_NOT_FOUND` | 캠페인이 없습니다. |
+
+### 신청자 상세
+
+`GET /api/admin/leads/{id}`
+
+응답 `200`
+
+```json
+{
+  "id": 1,
+  "campaignId": 1,
+  "channel": "INSTAGRAM",
+  "answers": [
+    { "key": "email", "label": "이메일", "kind": "EMAIL", "values": ["hong@example.com"] },
+    { "key": "topic", "label": "관심 있는 주제", "kind": "ETC", "values": ["영상 편집"] }
+  ],
+  "consentedAt": "2026-12-29T09:00:00Z",
+  "consentText": "[필수] 개인정보 수집 및 이용 동의\n목적: 무료 자료 제공 및 안내\n항목: 이메일, 관심 있는 주제\n보유 기간: 1년\n동의를 거부할 수 있으며, 거부하면 신청할 수 없습니다.",
+  "marketingAgreed": null,
+  "createdAt": "2026-12-29T09:00:00Z"
+}
+```
+
+| 응답 값 | 설명 |
+|---|---|
+| `answers` | 신청 폼의 순서와 같습니다. `label`은 신청할 때의 표시 이름, `values`는 입력하거나 고른 내용입니다. 입력하지 않으면 빈 목록입니다. |
+| `consentText` | 동의할 때 본 문구 |
+| `marketingAgreed` | 광고 수신 동의 여부. 동의를 받지 않는 신청 폼이면 `null` |
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 404 | `LEAD_NOT_FOUND` | 신청자가 없습니다. |
 
 ## 공개 폼 제출
 
-> 작성 예정입니다. 아래는 설계한 목록이며 아직 구현하지 않았습니다.
+로그인과 CSRF 토큰이 필요하지 않습니다. `{code}`는 배포 링크 `/f/{code}`의 코드입니다.
 
-| 기능 | 요청 | 오류 |
+모든 API는 링크가 없거나 신청 폼이 공개 상태가 아니면 `404 FORM_NOT_AVAILABLE`로 응답합니다.
+
+### 폼 정보
+
+`GET /api/public/forms/{code}`
+
+응답 `200`
+
+```json
+{
+  "fields": [{ "key": "email", "label": "받을 이메일", "originalLabel": "이메일", "required": true }],
+  "purpose": "무료 자료 제공 및 안내",
+  "retention": "1년",
+  "marketing": true,
+  "consentVersion": "9f86d081884c7d65"
+}
+```
+
+| 응답 값 | 설명 |
+|---|---|
+| `originalLabel` | HTML에 적힌 이름 |
+| `purpose`, `retention` | 개인정보 수집 목적과 보유 기간 |
+| `marketing` | 광고 수신 동의를 받는지 여부 |
+| `consentVersion` | 동의 문구의 버전. 신청할 때 그대로 보냅니다. |
+
+### 폼 HTML
+
+`GET /api/public/forms/{code}/html`
+
+응답 `200`, `text/html`. 등록한 HTML에 표시 이름과 동의 영역을 넣는 스크립트를 추가해 응답합니다. 격리 설정은 [템플릿 미리보기](#템플릿-미리보기)와 같습니다.
+
+### 방문 기록
+
+`POST /api/public/forms/{code}/visits`
+
+요청 값은 없습니다. 응답은 `204`입니다.
+
+- 방문자는 `LEADMAGNET-VISITOR` 쿠키의 임의 번호로 구분합니다. 쿠키가 없으면 응답에서 발급합니다.
+- 같은 방문자가 같은 링크를 30분 안에 다시 열면 새로 기록하지 않습니다.
+- 로그인한 운영자가 연 것은 기록하지 않습니다.
+
+### 신청
+
+`POST /api/public/forms/{code}/submissions`
+
+```json
+{
+  "answers": { "email": ["hong@example.com"], "like": ["1", "2"] },
+  "privacyAgreed": true,
+  "marketingAgreed": false,
+  "consentVersion": "9f86d081884c7d65"
+}
+```
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `answers` | 객체 | 예 | 입력칸의 `key`와 값의 목록. 값이 하나여도 목록으로 보냅니다. |
+| `privacyAgreed` | `true` | 예 | 개인정보 수집 및 이용 동의 |
+| `marketingAgreed` | `true`, `false` | 예 | 광고 수신 동의. 동의를 받지 않는 신청 폼이면 저장하지 않습니다. |
+| `consentVersion` | 문자열 | 예 | [폼 정보](#폼-정보)에서 받은 값 |
+
+새로 저장하면 `201`, 같은 이메일이나 연락처로 이미 신청했으면 저장하지 않고 `200`으로 응답합니다.
+
+```json
+{ "alreadySubmitted": false, "completionMessage": "신청해 주셔서 감사합니다.", "resourceUrl": "https://example.com/guide" }
+```
+
+이메일은 소문자로, 연락처는 숫자만 저장합니다.
+
+| 상태 코드 | `code` | 언제 |
 |---|---|---|
-| 폼 정보 | `GET /api/public/forms/{code}` | 404 |
-| 폼 HTML | `GET /api/public/forms/{code}/html` | 404 |
-| 방문 기록 | `POST /api/public/forms/{code}/visits` | 404 |
-| 신청 | `POST /api/public/forms/{code}/submissions` | 400, 404, 429 |
+| 400 | `INVALID_INPUT` | 필수 항목이 없거나, 형식이 다르거나, 신청 폼에 없는 항목이나 보기를 보냈습니다. `fieldErrors`에 항목별 이유가 있습니다. |
+| 400 | `PRIVACY_REQUIRED` | 개인정보 수집 및 이용에 동의하지 않았습니다. |
+| 409 | `CONSENT_CHANGED` | 화면을 연 뒤 동의 문구가 바뀌었습니다. 폼 정보를 다시 조회합니다. |
+| 429 | `TOO_MANY_SUBMISSIONS` | 같은 IP에서 1분에 10번 넘게 신청했습니다. `Retry-After` 헤더에 남은 시간(초)이 있습니다. |
 
 ## 배포 링크
 

@@ -3,7 +3,6 @@ package com.leadmagnet.crm.campaign;
 import com.leadmagnet.crm.campaign.CampaignService.CampaignForm;
 import com.leadmagnet.crm.common.PageQuery;
 import com.leadmagnet.crm.common.PageResponse;
-import com.leadmagnet.crm.template.DetectedField;
 import com.leadmagnet.crm.template.DetectedField.Option;
 import com.leadmagnet.crm.template.FieldKind;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,7 +15,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -86,10 +84,7 @@ public class CampaignController {
 
 		static FormResponse of(CampaignForm found) {
 			Form form = found.form();
-			Map<String, String> originals = found.template()
-				.getDetectedFields()
-				.stream()
-				.collect(Collectors.toMap(DetectedField::key, DetectedField::label));
+			Map<String, String> originals = found.originalLabels();
 			return new FormResponse(form.getStatus(), form.isPublished(), found.template().getId(),
 					found.template().getName(),
 					form.getFields()
@@ -135,7 +130,7 @@ public class CampaignController {
 		return DetailResponse.of(service.rename(id, request.name()));
 	}
 
-	@Operation(summary = "캠페인의 HTML 바꾸기", description = "처음 공개하기 전까지만 가능")
+	@Operation(summary = "캠페인의 템플릿 변경", description = "처음 공개하기 전까지만 가능")
 	@PutMapping("/{id}/template")
 	public FormResponse changeTemplate(@PathVariable Long id, @Valid @RequestBody TemplateRequest request) {
 		return FormResponse.of(service.changeTemplate(id, request.templateId()));

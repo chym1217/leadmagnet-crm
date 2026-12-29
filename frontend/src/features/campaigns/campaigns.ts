@@ -10,6 +10,7 @@ export type CampaignItem = {
   status: FormStatus;
   templateName: string;
   channels: Channel[];
+  leadCount: number;
   createdAt: string;
 };
 export type Campaign = { id: number; name: string; status: FormStatus; templateId: number; templateName: string; createdAt: string };

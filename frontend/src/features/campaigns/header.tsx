@@ -16,6 +16,7 @@ import { FormBadge } from "./form-badge";
 
 const BACK = { href: "/admin/campaigns", label: "캠페인" };
 const TABS = [
+  { path: "stats", label: "성과" },
   { path: "form", label: "신청 폼" },
   { path: "links", label: "배포 링크" },
   { path: "leads", label: "신청자" },

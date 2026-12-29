@@ -4,9 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { Dialog } from "@/components/admin/dialog";
-import { Filter, ListPanel, Pager, SearchBox, useListState } from "@/components/admin/list";
+import { Filter, ListPanel, Pager, SearchBox, Select, useListState } from "@/components/admin/list";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import type { Page } from "@/features/templates/templates";
 import { api } from "@/lib/api";
 import { formatDateTime, formatPhone } from "@/lib/format";
@@ -242,27 +241,6 @@ export function CampaignLeads({ id }: { id: number }) {
 const title = (lead: LeadItem) => lead.name ?? lead.email ?? formatPhone(lead.phone);
 
 const CountText = ({ value }: { value: number }) => <strong className="font-semibold text-foreground">{value.toLocaleString()}명</strong>;
-
-type SelectProps = { label: string; all: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void };
-
-/** 목록 조건 하나를 고르는 드롭다운 */
-function Select({ label, all, value, options, onChange }: SelectProps) {
-  return (
-    <NativeSelect
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="flex-none sm:w-36 [&_select]:border-transparent [&_select]:hover:border-input sm:[&_select]:h-9.5"
-    >
-      <option value="">{all}</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </NativeSelect>
-  );
-}
 
 function LeadDialog({ item, onClose }: { item: LeadItem; onClose: () => void }) {
   const lead = useQuery({ queryKey: ["leads", "detail", item.id], queryFn: () => api.get<Lead>(`/api/admin/leads/${item.id}`) });

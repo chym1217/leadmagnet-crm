@@ -43,7 +43,8 @@ export function CampaignList() {
             <tr className="h-10 *:px-4 *:font-medium">
               <th>캠페인</th>
               <th className="w-[15%]">상태</th>
-              <th className="w-[20%] max-md:hidden">배포 채널</th>
+              <th className="w-[18%] max-md:hidden">배포 채널</th>
+              <th className="w-[11%] text-right max-sm:hidden">신청자</th>
               <th className="w-[16%] max-sm:hidden">생성일</th>
               <th className="w-12 max-sm:hidden">
                 <span className="sr-only">열기</span>
@@ -64,6 +65,7 @@ export function CampaignList() {
                 </td>
                 <td className="max-sm:w-28 max-sm:text-right">
                   <FormBadge status={item.status} />
+                  <span className="mt-1 block text-[13px] text-muted-foreground sm:hidden">신청자 {item.leadCount.toLocaleString()}명</span>
                 </td>
                 <td className="max-md:hidden">
                   {item.channels.length === 0 ? (
@@ -79,6 +81,7 @@ export function CampaignList() {
                     </span>
                   )}
                 </td>
+                <td className="text-right tabular-nums max-sm:hidden">{item.leadCount.toLocaleString()}명</td>
                 <td className="text-[13px] whitespace-nowrap text-muted-foreground max-sm:hidden">{formatDateTime(item.createdAt)}</td>
                 <td className="max-sm:hidden">
                   <ChevronRight className="size-4 text-muted-foreground/60 group-hover:text-foreground" aria-hidden />

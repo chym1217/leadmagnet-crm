@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { Notice } from "./panel";
 
@@ -38,6 +39,8 @@ export function useListState(defaultSize: number) {
   return {
     q: params.get("q") ?? "",
     status: params.get("status") ?? "",
+    /** 주소에 있는 값 그대로. 쓰는 쪽에서 검사 */
+    text: (key: string) => params.get(key) ?? "",
     /** 화면마다 다른 조건. 허용한 값이 아니면 전체 */
     pick: (key: string, options: { value: string }[]) => options.find(({ value }) => value === params.get(key))?.value ?? "",
     /** 여러 개를 고르는 조건. 주소에 쉼표로 이어서 저장 */
@@ -121,6 +124,27 @@ export function Filter({ label, value, options, onChange }: FilterProps) {
         </button>
       ))}
     </div>
+  );
+}
+
+type SelectProps = { label: string; all: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void };
+
+/** 목록 조건 하나를 고르는 드롭다운 */
+export function Select({ label, all, value, options, onChange }: SelectProps) {
+  return (
+    <NativeSelect
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className="flex-none sm:w-36 [&_select]:border-transparent [&_select]:hover:border-input sm:[&_select]:h-9.5"
+    >
+      <option value="">{all}</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </NativeSelect>
   );
 }
 

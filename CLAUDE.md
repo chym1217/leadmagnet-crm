@@ -36,7 +36,8 @@
 
 | 하는 일 | 위치 | 명령 |
 |---|---|---|
-| DB 실행 | 최상위 | `docker compose up -d` |
+| 전체 실행 | 최상위 | `docker compose up -d --build --wait` |
+| 개발할 때 DB만 실행 | 최상위 | `docker compose up -d --wait db` |
 | 서버 실행 | `backend` | `./gradlew bootRun` |
 | 화면 실행 | `frontend` | `npm run dev` |
 | 서버 테스트 (Docker 필요) | `backend` | `./gradlew test` |

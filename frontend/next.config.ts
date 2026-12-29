@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8080";
+const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8090";
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -9,6 +9,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Docker 이미지에 실행에 필요한 파일만 포함
+  output: "standalone",
   poweredByHeader: false,
   turbopack: {
     rules: {

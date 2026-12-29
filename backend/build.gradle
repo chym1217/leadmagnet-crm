@@ -41,4 +41,8 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 통과한 테스트의 이름도 터미널에 표시
+	testLogging {
+		events 'passed', 'skipped', 'failed'
+	}
 }

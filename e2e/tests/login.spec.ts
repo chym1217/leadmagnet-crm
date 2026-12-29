@@ -10,7 +10,7 @@ test("로그인하고 로그아웃하면 뒤로 가기로 관리자 화면을 �
   await login(page);
   await expect(page.getByRole("heading", { name: "캠페인" })).toBeVisible();
 
-  await page.getByRole("link", { name: "통계" }).click();
+  await page.getByRole("link", { name: "통계", exact: true }).click();
   await expect(page.getByRole("heading", { name: "통계" })).toBeVisible();
 
   await page.getByRole("button", { name: "로그아웃" }).click();

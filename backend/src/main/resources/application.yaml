@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: crm
+  config:
+    # 로컬 실행 시 저장소 최상위의 .env 사용. 컨테이너에서는 환경변수로 전달
+    import: "optional:file:../.env[.properties]"
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3316}/${DB_NAME:leadmagnet}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    username: ${DB_USER:leadmagnet}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+
+server:
+  # 기본은 이 컴퓨터에서만 접속. 컨테이너에서는 0.0.0.0으로 설정
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  # 프록시가 전달한 방문자 IP 사용. Tomcat은 사설 IP에서 온 프록시만 신뢰
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+
+app:
+  admin:
+    username: ${ADMIN_USERNAME:}
+    password: ${ADMIN_PASSWORD:}
+    name: ${ADMIN_NAME:운영자}

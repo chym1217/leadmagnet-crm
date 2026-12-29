@@ -1,0 +1,30 @@
+import type { NextConfig } from "next";
+
+const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8080";
+
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "DENY" },
+];
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+  // 브라우저는 화면과 같은 주소로만 요청하고, API 서버는 외부에 공개하지 않음
+  rewrites: async () => [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }],
+  headers: async () => [
+    { source: "/((?!api/).*)", headers: securityHeaders },
+    // 로그아웃 후 뒤로 가기로 이전 화면이 표시되는 것 방지
+    { source: "/admin/:path*", headers: [{ key: "Cache-Control", value: "no-store, private" }] },
+  ],
+};
+
+export default nextConfig;

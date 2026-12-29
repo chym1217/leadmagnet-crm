@@ -1,0 +1,13 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# 과제 원문과 개인 설정
+.claude/_*.md
+.claude/settings.local.json
+
+# 실행 결과
+node_modules/
+*.log
+.DS_Store

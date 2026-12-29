@@ -32,7 +32,7 @@ test("캠페인을 만들고, 신청 폼을 설정해 공개하고, 채널별 �
   await page.getByRole("dialog").getByRole("button", { name: "공개하기" }).click();
   await expect(page.getByText("신청을 받기 시작했습니다.")).toBeVisible();
   await expect(page.getByText("공개", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "HTML 바꾸기" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "템플릿 변경" })).toBeHidden();
   await expect(page.getByLabel("받을 이메일 종류")).toBeDisabled();
 
   await page.getByRole("link", { name: "배포 링크" }).click();
@@ -93,7 +93,7 @@ test("저장하지 않고 이동하면 먼저 확인함", async ({ page }) => {
   await expect(page.getByLabel("수집 목적")).toHaveValue("무료 자료 제공 및 안내");
 });
 
-test("공개하기 전에 HTML을 바꾸면 입력칸이 새로 만들어지고, 이름을 수정할 수 있음", async ({ page }) => {
+test("공개하기 전에 템플릿을 변경하면 입력칸이 새로 만들어지고, 이름을 수정할 수 있음", async ({ page }) => {
   const stamp = Date.now();
   await page.goto("/admin/templates/new");
   await page.locator("#html-file").setInputFiles("fixtures/guide-form.html");
@@ -101,11 +101,11 @@ test("공개하기 전에 HTML을 바꾸면 입력칸이 새로 만들어지고,
   await page.getByRole("button", { name: "등록", exact: true }).click();
   await expect(page.getByText("아직 사용한 캠페인이 없습니다.")).toBeVisible();
 
-  await createCampaign(page, `TEST_HTML 바꾸기 ${stamp}`);
-  await page.getByRole("button", { name: "HTML 바꾸기" }).click();
+  await createCampaign(page, `TEST_템플릿 변경 ${stamp}`);
+  await page.getByRole("button", { name: "템플릿 변경" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: `TEST_바꿀 양식 ${stamp}` }).check();
-  await dialog.getByRole("button", { name: "바꾸기" }).click();
+  await dialog.getByRole("button", { name: "변경", exact: true }).click();
   await expect(page.getByLabel("관심 있는 주제 종류")).toBeDisabled();
   await expect(page.getByText("콘텐츠 기획, 영상 편집, 광고 운영")).toBeVisible();
 

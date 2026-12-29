@@ -45,8 +45,20 @@ test("악성 HTML은 등록 전후의 미리보기와 크게 보기에서 모두
 
   // 미리보기 주소를 직접 열어도 격리되고, 관리자 로그인은 유지됨
   // 폼 전송이 막히면 load를 기다리는 goto가 끝나지 않아 응답까지만 대기
+  const template = new URL(page.url()).pathname.split("/").at(-1);
   await page.goto(`/api${new URL(page.url()).pathname}/preview`, { waitUntil: "commit" });
   await expectBlocked(page);
+  await page.goto(`${page.url()}?form=true`, { waitUntil: "commit" });
+  await expectBlocked(page);
+
+  // 캠페인 설정을 전달하는 미리보기도 같은 격리
+  await page.goto(`/admin/campaigns/new?template=${template}`);
+  await page.getByLabel("캠페인 이름").fill("TEST_악성 HTML");
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
+  await expect(page.getByRole("button", { name: "공개하기" })).toBeVisible();
+  await expectBlocked(preview);
+  await page.waitForTimeout(2500);
+  await expect(page).toHaveURL(/\/admin\/campaigns\/\d+\/form$/);
   await page.goto("/admin/campaigns");
   await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
   expect(leaked).toEqual([]);

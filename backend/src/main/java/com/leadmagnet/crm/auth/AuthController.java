@@ -1,6 +1,8 @@
 package com.leadmagnet.crm.auth;
 
 import com.leadmagnet.crm.common.ApiException;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "인증")
 @RestController
 @RequestMapping("/api/admin/auth")
 public class AuthController {
@@ -66,6 +69,7 @@ public class AuthController {
 		this.attempts = attempts;
 	}
 
+	@Operation(summary = "로그인", description = "실패가 반복되면 1분 동안 429로 응답")
 	@PostMapping("/login")
 	public MeResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
 			HttpServletResponse response) {
@@ -97,12 +101,14 @@ public class AuthController {
 		return MeResponse.of((LoginUser) authentication.getPrincipal());
 	}
 
+	@Operation(summary = "로그아웃")
 	@PostMapping("/logout")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void logout(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
 		logoutHandler.logout(request, response, authentication);
 	}
 
+	@Operation(summary = "내 정보")
 	@GetMapping("/me")
 	public MeResponse me(@AuthenticationPrincipal LoginUser user) {
 		return MeResponse.of(user);

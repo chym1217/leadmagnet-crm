@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
@@ -33,13 +34,20 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration
 public class SecurityConfig {
 
+	private static final String[] SWAGGER_PATHS = { "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**" };
+
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokenRepository,
-			SecurityContextRepository contextRepository, JsonMapper jsonMapper) throws Exception {
-		http.authorizeHttpRequests(auth -> auth
-				.requestMatchers("/api/admin/auth/login", "/api/public/**", "/actuator/health", "/error").permitAll()
+			SecurityContextRepository contextRepository, JsonMapper jsonMapper,
+			@Value("${springdoc.api-docs.enabled}") boolean swaggerEnabled) throws Exception {
+		http.authorizeHttpRequests(auth -> {
+			if (swaggerEnabled) {
+				auth.requestMatchers(SWAGGER_PATHS).permitAll();
+			}
+			auth.requestMatchers("/api/admin/auth/login", "/api/public/**", "/actuator/health", "/error").permitAll()
 				.requestMatchers("/api/admin/**").authenticated()
-				.anyRequest().denyAll())
+				.anyRequest().denyAll();
+		})
 			// 토큰을 XSRF-TOKEN 쿠키로 보내고 X-XSRF-TOKEN 헤더로 확인. 공개 API는 로그인 정보를 쓰지 않아 제외
 			.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository).ignoringRequestMatchers("/api/public/**"))
 			.securityContext(context -> context.securityContextRepository(contextRepository))

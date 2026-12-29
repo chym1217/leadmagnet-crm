@@ -3,7 +3,7 @@ spring:
     name: crm
   config:
     # 로컬 실행 시 저장소 최상위의 .env 사용. 컨테이너에서는 환경변수로 전달
-    import: "optional:file:../.env[.properties]"
+    import: "optional:file:${ENV_FILE:../.env}[.properties]"
   datasource:
     url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3316}/${DB_NAME:leadmagnet}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
     username: ${DB_USER:leadmagnet}
@@ -29,6 +29,16 @@ server:
         secure: ${COOKIE_SECURE:false}
 
 app:
+# 개발할 때 API를 확인하는 화면. 제출용 문서는 docs/api.md
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+    # 화면에서 요청할 때 CSRF 토큰을 자동으로 추가
+    csrf:
+      enabled: true
+
   admin:
     username: ${ADMIN_USERNAME:}
     password: ${ADMIN_PASSWORD:}

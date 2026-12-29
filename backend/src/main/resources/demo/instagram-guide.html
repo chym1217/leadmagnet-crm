@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인스타그램 성장 가이드</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#fff5f8;color:#1c1e22;font:16px/1.6 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+  main{max-width:500px;margin:0 auto;padding:52px 24px 64px}
+  h1{margin:0;color:#c2336f;font-size:31px;line-height:1.3;letter-spacing:-.03em}
+  .intro{margin:12px 0 28px;color:#555a63}
+  form{padding:26px 22px;border-radius:18px;background:#fff}
+  .f{display:block;margin:0 0 20px;padding:0;border:0;font-weight:700;font-size:15px}
+  legend{padding:0}
+  .f>input,select,textarea{display:block;width:100%;margin-top:8px;padding:13px 14px;border:1px solid #d3d6dc;border-radius:10px;background:#fff;color:inherit;font:inherit;font-weight:400}
+  .o{display:inline-flex;align-items:center;gap:6px;margin:8px 16px 0 0;font-weight:400}
+  button{width:100%;height:54px;border:0;border-radius:12px;background:#c2336f;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1 data-edit="title">팔로워 1만 명까지<br>인스타그램 성장 가이드</h1>
+<p class="intro" data-edit="description">계정 주제 정하기부터 릴스 기획까지 32쪽으로 정리했습니다.</p>
+<form>
+<label class="f">이름<input type="text" name="name" placeholder="홍길동"></label>
+<label class="f">이메일<input type="email" name="email" placeholder="hong@example.com" required></label>
+<label class="f">연락처<input type="tel" name="phone" placeholder="010-0000-0000"></label>
+<label class="f">직업<select name="job">
+  <option value="">선택해 주세요</option>
+  <option>마케터</option>
+  <option>자영업자</option>
+  <option>크리에이터</option>
+  <option>학생</option>
+  <option>기타</option></select></label>
+<fieldset class="f">
+  <legend>현재 팔로워 수</legend>
+  <label class="o"><input type="radio" name="followers" value="1천 명 미만" required> 1천 명 미만</label>
+  <label class="o"><input type="radio" name="followers" value="1천~5천 명" required> 1천~5천 명</label>
+  <label class="o"><input type="radio" name="followers" value="5천 명 이상" required> 5천 명 이상</label></fieldset>
+<button type="submit" data-edit="button">가이드 받기</button>
+</form>
+</main>
+</body>
+</html>

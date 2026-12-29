@@ -33,6 +33,7 @@ services:
       ADMIN_NAME: ${ADMIN_NAME}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      DEMO_DATA: ${DEMO_DATA:-false}
       SERVER_ADDRESS: 0.0.0.0
     ports:
       - "127.0.0.1:${API_PORT:-8090}:8090"

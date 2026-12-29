@@ -5,7 +5,7 @@ spring:
     # 로컬 실행 시 저장소 최상위의 .env 사용. 컨테이너에서는 환경변수로 전달
     import: "optional:file:${ENV_FILE:../.env}[.properties]"
   datasource:
-    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3316}/${DB_NAME:leadmagnet}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3316}/${DB_NAME:leadmagnet}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&rewriteBatchedStatements=true
     username: ${DB_USER:leadmagnet}
     password: ${DB_PASSWORD:}
   servlet:
@@ -50,6 +50,8 @@ springdoc:
       cookie-name: LEADMAGNET-XSRF-TOKEN
 
 app:
+  # 캠페인이 하나도 없으면 시작할 때 예시 데이터 추가
+  demo-data: ${DEMO_DATA:false}
   admin:
     username: ${ADMIN_USERNAME:}
     password: ${ADMIN_PASSWORD:}

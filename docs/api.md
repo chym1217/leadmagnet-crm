@@ -87,15 +87,156 @@
 
 ## 폼 관리
 
+### 템플릿 목록
+
+`GET /api/admin/templates`
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `q` | 문자열 | 아니요 | 템플릿 이름이나 파일 이름 검색 |
+| `active` | `true`, `false` | 아니요 | 사용 여부. 없으면 전체를 조회합니다. |
+| `page` | 숫자 | 아니요 | 페이지. 1부터 시작하고 기본값은 1입니다. |
+| `size` | 10, 20, 50 | 아니요 | 한 페이지의 개수. 기본값은 10입니다. |
+
+응답 `200`. 최근에 등록한 순서입니다.
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "name": "가이드 신청 양식",
+      "fileName": "guide.html",
+      "active": true,
+      "fieldLabels": ["이메일", "이름"],
+      "campaignCount": 0,
+      "createdAt": "2026-12-29T09:00:00Z"
+    }
+  ],
+  "page": 1,
+  "size": 10,
+  "total": 1
+}
+```
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_PAGE` | `page`나 `size`가 허용한 값이 아닙니다. |
+
+### HTML 검사
+
+`POST /api/admin/templates/analyze`
+
+파일을 저장하지 않고, 찾은 입력칸과 문구를 미리보기와 함께 응답합니다. 요청 형식은 `multipart/form-data`입니다.
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `file` | 파일, 1MB까지 | 예 | UTF-8로 저장한 `.html` 파일 |
+
+응답 `200`
+
+```json
+{
+  "fileName": "guide.html",
+  "suggestedName": "가이드 신청 양식",
+  "fields": [
+    { "key": "email", "label": "이메일", "kind": "EMAIL", "inputType": "email", "options": [], "required": true }
+  ],
+  "texts": { "title": "인스타 성장 가이드", "description": null, "button": "무료 가이드 받기" },
+  "warnings": ["외부 이미지, 폰트, 스크립트 1개는 표시되지 않습니다."],
+  "previewHtml": "<!doctype html>..."
+}
+```
+
+| 응답 값 | 설명 |
+|---|---|
+| `suggestedName` | HTML의 `title`. 없으면 파일 이름입니다. |
+| `fields[].key` | 입력칸의 `name` |
+| `fields[].kind` | `NAME`, `EMAIL`, `PHONE`, `ETC` 중 하나 |
+| `fields[].options` | 선택 상자, 라디오, 체크박스의 선택지 |
+| `texts` | `data-edit`를 붙인 제목, 설명, 버튼 문구. 없으면 `null`입니다. |
+| `previewHtml` | 외부 통신을 막은 HTML. `allow-same-origin`이 없는 sandbox iframe에서만 표시해야 합니다. |
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_FILE` | `.html` 파일이 아니거나, 비어 있거나, UTF-8이 아닙니다. |
+| 400 | `INVALID_HTML` | `form`이나 저장할 입력칸이 없습니다. 비밀번호 칸이 있거나, `name`이 겹치거나, 입력칸이 30개를 넘을 때도 같습니다. |
+| 413 | `TOO_LARGE` | 파일이 1MB를 넘습니다. |
+
+### HTML 등록
+
+`POST /api/admin/templates`
+
+요청 형식은 `multipart/form-data`입니다. 파일은 원본 그대로 저장합니다.
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `file` | 파일, 1MB까지 | 예 | UTF-8로 저장한 `.html` 파일 |
+| `name` | 문자열, 100자까지 | 예 | 템플릿 이름 |
+
+응답 `201`. [템플릿 상세](#템플릿-상세)와 같습니다.
+
+오류는 [HTML 검사](#html-검사)와 같고, 아래 오류가 추가됩니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_NAME` | 템플릿 이름이 비어 있거나 100자를 넘습니다. |
+
+### 템플릿 상세
+
+`GET /api/admin/templates/{id}`
+
+응답 `200`
+
+```json
+{
+  "id": 1,
+  "name": "가이드 신청 양식",
+  "fileName": "guide.html",
+  "active": true,
+  "fields": [
+    { "key": "email", "label": "이메일", "kind": "EMAIL", "inputType": "email", "options": [], "required": true }
+  ],
+  "texts": { "title": "인스타 성장 가이드", "description": null, "button": "무료 가이드 받기" },
+  "createdAt": "2026-12-29T09:00:00Z"
+}
+```
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 404 | `TEMPLATE_NOT_FOUND` | 템플릿이 없습니다. |
+
+### 템플릿 사용 여부 변경
+
+`PATCH /api/admin/templates/{id}`
+
+| 요청 값 | 형식 | 필수 | 설명 |
+|---|---|---|---|
+| `active` | `true`, `false` | 예 | `false`면 새 캠페인에서 선택할 수 없습니다. |
+
+응답 `200`. [템플릿 상세](#템플릿-상세)와 같습니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 400 | `INVALID_INPUT` | `active`가 없습니다. |
+| 404 | `TEMPLATE_NOT_FOUND` | 템플릿이 없습니다. |
+
+### 템플릿 미리보기
+
+`GET /api/admin/templates/{id}/preview`
+
+응답 `200`. 등록한 HTML을 `text/html`로 보냅니다. 응답의 `Content-Security-Policy` 헤더가 관리자 정보 접근과 외부 통신을 막으므로, 주소를 직접 열어도 격리됩니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 404 | `TEMPLATE_NOT_FOUND` | 템플릿이 없습니다. |
+
+### 캠페인과 신청자
+
 > 작성 예정입니다. 아래는 설계한 목록이며 아직 구현하지 않았습니다.
 
 | 기능 | 요청 | 오류 |
 |---|---|---|
-| 템플릿 목록 | `GET /api/admin/templates` | 400 |
-| HTML 등록 | `POST /api/admin/templates` | 400, 413 |
-| 템플릿 상세 | `GET /api/admin/templates/{id}` | 404 |
-| 템플릿 사용 여부 변경 | `PATCH /api/admin/templates/{id}` | 400, 404 |
-| 템플릿 미리보기 | `GET /api/admin/templates/{id}/preview` | 404 |
 | 캠페인 목록 | `GET /api/admin/campaigns` | 400 |
 | 캠페인 만들기 | `POST /api/admin/campaigns` | 400, 404, 409 |
 | 캠페인 상세 | `GET /api/admin/campaigns/{id}` | 404 |

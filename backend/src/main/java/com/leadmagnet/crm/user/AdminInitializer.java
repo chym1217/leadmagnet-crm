@@ -4,11 +4,13 @@ import com.leadmagnet.crm.auth.Usernames;
 import java.nio.charset.StandardCharsets;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /** 운영자가 한 명도 없을 때만 환경변수의 계정 생성 (회원가입 없음) */
 @Component
+@Order(1)
 public class AdminInitializer implements ApplicationRunner {
 
 	private final UserRepository users;

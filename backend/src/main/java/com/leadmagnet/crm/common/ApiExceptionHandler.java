@@ -52,7 +52,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		ApiError error = switch (HttpStatus.valueOf(status.value())) {
 			case NOT_FOUND -> ApiError.of("NOT_FOUND", "요청한 내용을 찾을 수 없습니다.");
 			case METHOD_NOT_ALLOWED -> ApiError.of("METHOD_NOT_ALLOWED", "지원하지 않는 요청입니다.");
-			case CONTENT_TOO_LARGE -> ApiError.of("TOO_LARGE", "보낸 내용이 너무 큽니다.");
+			case CONTENT_TOO_LARGE -> ApiError.of("TOO_LARGE", "파일은 1MB까지 올릴 수 있습니다.");
 			default -> status.is5xxServerError()
 					? ApiError.of("SERVER_ERROR", "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.")
 					: ApiError.of("BAD_REQUEST", "요청 형식이 올바르지 않습니다.");

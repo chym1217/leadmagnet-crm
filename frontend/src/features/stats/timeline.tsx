@@ -13,6 +13,8 @@ export const UNITS: { value: Unit; label: string }[] = [
   { value: "MONTH", label: "월별" },
 ];
 const FIRST_ROWS = 10;
+/** 날짜 하나의 너비(약 32px)와 사이 간격 */
+const TICK_WIDTH = 50;
 const WEEKDAYS = "일월화수목금토";
 
 const dots = (date: string) => date.replaceAll("-", ".");
@@ -48,43 +50,74 @@ export function Timeline({ period, unit, campaignId, empty }: Props) {
   );
 }
 
+/** 막대 아래의 짧은 날짜. 주별은 시작하는 날 */
+const tickLabel = ({ from }: TimeStat, unit: Unit) => (unit === "MONTH" ? `${Number(from.slice(5, 7))}월` : dots(from.slice(5)));
+
+function watchWidth(element: HTMLElement | null, onChange: (width: number) => void) {
+  if (!element) return;
+  const observer = new ResizeObserver(() => onChange(element.clientWidth));
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
+/** 날짜가 많아 옆으로 넘치면 최근 날짜부터 표시 */
+function scrollToLatest(element: HTMLDivElement | null) {
+  if (element) element.scrollLeft = element.scrollWidth;
+}
+
 /** 같은 값이 아래 표에도 있어 화면 낭독기에서는 생략 */
 function VisitorChart({ items, unit }: { items: TimeStat[]; unit: Unit }) {
   const [picked, setPicked] = useState<string>();
+  const [width, setWidth] = useState(0);
   const highest = Math.max(...items.map(({ visitors }) => visitors), 1);
-  const current = items.find(({ from }) => from === picked) ?? items.at(-1);
+  const found = items.findIndex(({ from }) => from === picked);
+  const index = found === -1 ? items.length - 1 : found;
+  const current = items[index];
   if (!current || items.length < 2) return null;
 
+  // 날짜가 겹치지 않도록 그래프 너비에 맞춰 최근 날짜부터 몇 칸마다 표시
+  const step = width ? Math.ceil((TICK_WIDTH * items.length) / width) : items.length;
+  // 말풍선이 양 끝에서 잘리지 않도록 위치만큼 왼쪽으로 이동
+  const position = ((index + 0.5) / items.length) * 100;
+
   return (
-    <div className="mb-3 border-b px-3 pt-3 pb-4 sm:px-4" aria-hidden>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 text-[13px] text-muted-foreground">
-        <p className="font-medium">방문자 추이</p>
-        <p className="tabular-nums">
-          {rangeLabel(current, unit)} <strong className="ml-1 font-semibold text-foreground">방문자 {current.visitors.toLocaleString()}명</strong>
-          <span className="ml-2">신청 {current.leads.toLocaleString()}건</span>
-        </p>
-      </div>
-      <div className="overflow-x-auto">
-        <div className="flex h-32 min-w-full border-b border-input" onPointerLeave={() => setPicked(undefined)}>
-          {items.map((item) => (
-            // 낮은 막대도 고르기 쉽도록 전체 높이에서 반응
-            <span
-              key={item.from}
-              onPointerEnter={() => setPicked(item.from)}
-              onPointerDown={() => setPicked(item.from)}
-              className="flex min-w-1 flex-1 items-end justify-center px-px"
-            >
-              <span
-                className={cn("w-full max-w-10 rounded-t-sm", item === current ? "bg-primary" : "bg-primary/30")}
-                style={{ height: `${(item.visitors / highest) * 100}%` }}
-              />
-            </span>
-          ))}
+    <div className="mb-3 border-b px-1 pt-3 pb-3 sm:px-2" aria-hidden>
+      <p className="mb-2 px-2 text-[13px] font-medium text-muted-foreground">방문자 추이</p>
+      <div ref={scrollToLatest} className="overflow-x-auto px-3">
+        <div ref={(element) => watchWidth(element, setWidth)} className="relative w-max min-w-full pt-15" onPointerLeave={() => setPicked(undefined)}>
+          <div
+            className="pointer-events-none absolute top-0 rounded-lg bg-primary px-3 py-1.5 text-center text-xs whitespace-nowrap text-primary-foreground tabular-nums"
+            style={{ left: `${position}%`, transform: `translateX(-${position}%)` }}
+          >
+            <p className="text-[13px] font-bold">{rangeLabel(current, unit)}</p>
+            <p>
+              방문자 {current.visitors.toLocaleString()}명, 신청 {current.leads.toLocaleString()}건
+            </p>
+          </div>
+          <div className="flex">
+            {items.map((item, order) => (
+              // 낮은 막대도 고르기 쉽도록 전체 높이에서 반응
+              <div
+                key={item.from}
+                onPointerEnter={() => setPicked(item.from)}
+                onPointerDown={() => setPicked(item.from)}
+                className="min-w-1 flex-1"
+              >
+                <div className="flex h-32 items-end justify-center border-b border-input px-px">
+                  <div
+                    className={cn("w-full max-w-10 rounded-t-sm", item === current ? "bg-primary" : "bg-primary/30")}
+                    style={{ height: `${(item.visitors / highest) * 100}%` }}
+                  />
+                </div>
+                <div className="relative h-6 text-xs text-muted-foreground tabular-nums">
+                  {(items.length - 1 - order) % step === 0 && (
+                    <span className="absolute top-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap">{tickLabel(item, unit)}</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="mt-1.5 flex justify-between text-xs text-muted-foreground tabular-nums">
-        <span>{dots(items[0].from)}</span>
-        <span>{dots(items.at(-1)!.to)}</span>
       </div>
     </div>
   );

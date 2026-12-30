@@ -1,12 +1,19 @@
 import Link from "next/link";
+import { Help } from "@/components/admin/help";
 import { cn } from "@/lib/utils";
 import type { Metrics } from "./stats";
 
 export const formatRate = (rate: number | null) => (rate === null ? "-" : `${rate.toFixed(1)}%`);
 
+/** 헷갈리기 쉬운 지표의 설명 */
+const HELP: Record<string, string> = {
+  방문: "링크를 연 횟수입니다. 같은 사람이 30분 안에 다시 열면 1회로 셉니다.",
+  방문자: "링크를 연 사람 수입니다. 같은 사람이 여러 번 열어도 1명으로 셉니다.",
+};
+
 /** 지표 4개의 합계 */
 export function Summary({ total }: { total?: Metrics }) {
-  const items = [
+  const items: [string, string | undefined][] = [
     ["방문", total?.visits.toLocaleString()],
     ["방문자", total?.visitors.toLocaleString()],
     ["신청", total?.leads.toLocaleString()],
@@ -16,7 +23,10 @@ export function Summary({ total }: { total?: Metrics }) {
     <dl aria-label="전체 성과" className="mb-6 grid grid-cols-2 gap-y-5 rounded-2xl bg-card px-2 py-5 sm:grid-cols-4">
       {items.map(([label, value]) => (
         <div key={label} className="px-4 sm:not-first:border-l">
-          <dt className="text-[13px] text-muted-foreground">{label}</dt>
+          <dt className="flex items-center gap-1 text-[13px] text-muted-foreground">
+            {label}
+            {HELP[label] && <Help label={label}>{HELP[label]}</Help>}
+          </dt>
           <dd className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums">{value ?? <span className="text-muted-foreground">…</span>}</dd>
         </div>
       ))}

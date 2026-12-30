@@ -79,6 +79,12 @@ test("기간을 고르면 그 기간의 성과만 표시되고 새로고침해�
   await loginAsAdmin(page);
   await page.goto("/admin/stats");
   await expect(page.getByRole("button", { name: "최근 30일" })).toHaveAttribute("aria-pressed", "true");
+  const help = page.getByText("링크를 연 사람 수입니다.").filter({ visible: true });
+  await expect(help).toHaveCount(0);
+  await page.getByRole("button", { name: "방문자 도움말" }).click();
+  await expect(help).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
 
   // 시작일을 종료일보다 늦게 고르면 같은 날로 맞춤
   await page.getByLabel("종료일").fill("2001-01-05");

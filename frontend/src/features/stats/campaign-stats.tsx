@@ -37,9 +37,9 @@ export function CampaignStats({ id }: { id: number }) {
       ) : (
         <Timeline key={unit} period={period} unit={unit} campaignId={id} empty={empty} />
       )}
-      <p className="mt-4 px-1 text-[13px] text-muted-foreground">
-        같은 사람이 여러 채널이나 날짜에 방문하면 전체에서는 1명으로 셉니다. 그래서 줄을 더한 값과 다를 수 있습니다.
-      </p>
+      <div className="mt-4 px-1 text-[13px] text-muted-foreground">
+        <p>같은 사람이 여러 채널이나 날짜에 방문하면 전체에서는 1명으로 셉니다. 그래서 줄을 더한 값과 다를 수 있습니다.</p>
+      </div>
     </>
   );
 }

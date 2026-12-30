@@ -239,6 +239,57 @@ class CampaignApiTest {
 	}
 
 	@Test
+	@DisplayName("제목, 설명, 버튼 문구는 캠페인마다 저장하고, 비우면 원래 문구로 돌아가며, 공개한 뒤에도 바꿀 수 있음")
+	void changesTexts() {
+		templateId = template("문구용 양식", """
+				<h1 data-edit="title">원래<br>제목</h1><form><input type="email" name="email" required>
+				<button data-edit="button">받기</button></form>""");
+		String path = campaign("문구 변경");
+		String other = campaign("문구 그대로");
+		JsonNode before = client.get(path + "/form").body();
+		assertThat(before.get("texts").get("title").isNull()).isTrue();
+		assertThat(before.get("originalTexts").get("title").asString()).isEqualTo("원래\n제목");
+		assertThat(before.get("originalTexts").get("description").isNull()).isTrue();
+
+		Map<String, Object> settings = settings(path);
+		settings.put("texts", Map.of("title", " 새 제목\r\n<b>둘째 줄</b> ", "button", " 지금\n받기 "));
+		status(path, "OPEN");
+		JsonNode texts = client.put(path + "/form", settings).body().get("texts");
+		assertThat(texts.get("title").asString()).isEqualTo("새 제목\n<b>둘째 줄</b>");
+		assertThat(texts.get("description").isNull()).isTrue();
+		assertThat(texts.get("button").asString()).isEqualTo("지금 받기");
+
+		// 방문자 화면에는 바꾼 문구를 전달하고, 원본 HTML과 다른 캠페인은 유지
+		String code = client.post(path + "/links", Map.of("channel", "X")).body().get("code").asString();
+		ApiClient visitor = new ApiClient(port, "198.51.200.70");
+		assertThat(visitor.get("/api/public/forms/" + code).body().get("texts").get("button").asString()).isEqualTo("지금 받기");
+		assertThat(visitor.get("/api/public/forms/" + code + "/html").raw().body()).contains("원래<br>제목").doesNotContain("새 제목");
+		assertThat(client.get(other + "/form").body().get("texts").get("title").isNull()).isTrue();
+
+		settings.put("texts", Map.of("title", "  "));
+		JsonNode cleared = client.put(path + "/form", settings).body().get("texts");
+		assertThat(cleared.get("title").isNull()).isTrue();
+		assertThat(cleared.get("button").isNull()).isTrue();
+	}
+
+	@Test
+	@DisplayName("문구가 길면 항목별 이유와 함께 거절하고 이전 문구를 유지")
+	void rejectsLongTexts() {
+		String path = campaign("긴 문구");
+		Map<String, Object> settings = settings(path);
+		settings.put("texts", Map.of("title", "가".repeat(100), "description", "가".repeat(300), "button", "가".repeat(30)));
+		assertThat(client.put(path + "/form", settings).status()).isEqualTo(200);
+
+		settings.put("texts", Map.of("title", "나".repeat(101), "description", "나".repeat(301), "button", "나".repeat(31)));
+		Response rejected = client.put(path + "/form", settings);
+		assertThat(rejected.status()).isEqualTo(400);
+		assertThat(rejected.body().get("fieldErrors").get("texts.title").asString()).contains("100자");
+		assertThat(rejected.body().get("fieldErrors").get("texts.description").asString()).contains("300자");
+		assertThat(rejected.body().get("fieldErrors").get("texts.button").asString()).contains("30자");
+		assertThat(client.get(path + "/form").body().get("texts").get("title").asString()).isEqualTo("가".repeat(100));
+	}
+
+	@Test
 	@DisplayName("공개, 중지, 다시 공개할 수 있고 준비 중으로는 돌아가지 않음")
 	void changesStatus() {
 		String path = campaign("상태 변경");
@@ -256,6 +307,7 @@ class CampaignApiTest {
 		String path = campaign("템플릿 변경");
 		Map<String, Object> settings = settings(path);
 		settings.put("completionMessage", "유지할 문구");
+		settings.put("texts", Map.of("title", "유지할 제목"));
 		client.put(path + "/form", settings);
 		long other = template("다른 양식",
 				"<form><input type=\"tel\" name=\"phone\" required><input type=\"email\" name=\"email\"></form>");
@@ -268,6 +320,7 @@ class CampaignApiTest {
 		assertThat(form.get("fields").size()).isEqualTo(2);
 		assertThat(form.get("fields").get(0).get("key").asString()).isEqualTo("phone");
 		assertThat(form.get("completionMessage").asString()).isEqualTo("유지할 문구");
+		assertThat(form.get("texts").get("title").asString()).isEqualTo("유지할 제목");
 	}
 
 	@Test

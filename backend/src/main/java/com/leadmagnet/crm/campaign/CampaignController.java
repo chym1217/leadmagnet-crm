@@ -4,6 +4,7 @@ import com.leadmagnet.crm.campaign.CampaignService.CampaignForm;
 import com.leadmagnet.crm.common.PageQuery;
 import com.leadmagnet.crm.common.PageResponse;
 import com.leadmagnet.crm.template.DetectedField.Option;
+import com.leadmagnet.crm.template.DetectedTexts;
 import com.leadmagnet.crm.template.FieldKind;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -77,9 +78,13 @@ public class CampaignController {
 			boolean required) {
 	}
 
-	/** @param published 한 번이라도 공개했는지 여부. true면 HTML과 입력칸 종류 변경 불가 */
+	/**
+	 * @param published 한 번이라도 공개했는지 여부. true면 HTML과 입력칸 종류 변경 불가
+	 * @param texts 이 캠페인에서 바꾼 문구. 바꾸지 않았으면 null
+	 * @param originalTexts HTML의 원래 문구. 바꿀 수 없는 문구는 null
+	 */
 	public record FormResponse(FormStatus status, boolean published, Long templateId, String templateName,
-			List<FieldResponse> fields, String completionMessage, String resourceUrl, String privacyPurpose,
+			List<FieldResponse> fields, FormSettings.Texts texts, DetectedTexts originalTexts, String completionMessage, String resourceUrl, String privacyPurpose,
 			int retentionMonths, boolean marketingEnabled) {
 
 		static FormResponse of(CampaignForm found) {
@@ -92,7 +97,7 @@ public class CampaignController {
 						.map(f -> new FieldResponse(f.getFieldKey(), f.getLabel(),
 								originals.get(f.getFieldKey()), f.getKind(), f.getInputType(), f.getOptions(), f.isRequired()))
 						.toList(),
-					form.getCompletionMessage(), form.getResourceUrl(), form.getPrivacyPurpose(),
+					form.getTexts(), found.template().getDetectedTexts(), form.getCompletionMessage(), form.getResourceUrl(), form.getPrivacyPurpose(),
 					form.getRetentionMonths(), form.isMarketingEnabled());
 		}
 

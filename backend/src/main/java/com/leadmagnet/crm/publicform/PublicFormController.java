@@ -2,6 +2,7 @@ package com.leadmagnet.crm.publicform;
 
 import com.leadmagnet.crm.auth.LoginUser;
 import com.leadmagnet.crm.campaign.Form;
+import com.leadmagnet.crm.campaign.FormSettings;
 import com.leadmagnet.crm.common.ApiException;
 import com.leadmagnet.crm.publicform.PublicFormService.OpenForm;
 import com.leadmagnet.crm.publicform.PublicFormService.Submitted;
@@ -49,8 +50,11 @@ public class PublicFormController {
 	public record FieldResponse(String key, String label, String originalLabel, boolean required) {
 	}
 
-	/** @param consentVersion 신청할 때 그대로 전송. 그사이 동의 문구가 바뀌었는지 확인 */
-	public record FormResponse(List<FieldResponse> fields, String purpose, String retention, boolean marketing,
+	/**
+	 * @param texts 이 캠페인에서 바꾼 문구. null이면 HTML의 원래 문구 표시
+	 * @param consentVersion 신청할 때 그대로 전송. 그사이 동의 문구가 바뀌었는지 확인
+	 */
+	public record FormResponse(List<FieldResponse> fields, FormSettings.Texts texts, String purpose, String retention, boolean marketing,
 			String consentVersion) {
 
 		static FormResponse of(OpenForm found) {
@@ -61,7 +65,7 @@ public class PublicFormController {
 						.stream()
 						.map(f -> new FieldResponse(f.getFieldKey(), f.getLabel(), originals.get(f.getFieldKey()), f.isRequired()))
 						.toList(),
-					form.getPrivacyPurpose(), ConsentText.retention(form), form.isMarketingEnabled(),
+					form.getTexts(), form.getPrivacyPurpose(), ConsentText.retention(form), form.isMarketingEnabled(),
 					ConsentText.version(ConsentText.of(form)));
 		}
 

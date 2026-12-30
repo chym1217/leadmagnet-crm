@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Completion } from "@/features/public-form/completion";
-import type { FrameSettings } from "@/features/public-form/isolated-frame";
+import type { FormTexts, FrameSettings } from "@/features/public-form/isolated-frame";
 import { PreviewPanel } from "@/features/templates/html-preview";
 import { formPreviewUrl, templateKeys } from "@/features/templates/templates";
 import { ApiError } from "@/lib/api";
@@ -26,6 +26,7 @@ import {
 } from "./campaigns";
 import { FieldSettings } from "./field-settings";
 import { TemplatePicker } from "./template-picker";
+import { TextSettings } from "./text-settings";
 
 const RETENTIONS = [
   { value: 6, label: "6개월" },
@@ -39,8 +40,15 @@ const STATUS_TEXT: Record<FormStatus, string> = {
   CLOSED: "신청을 받지 않고 있습니다.",
 };
 
+/** 비어 있거나 원래 문구와 같으면 바꾸지 않은 것으로 처리 */
+const changedTexts = (texts: FormTexts, original: FormTexts): FormTexts => {
+  const changed = (key: keyof FormTexts) => (texts[key]?.trim() && texts[key] !== original[key] ? texts[key].trim() : null);
+  return { title: changed("title"), description: changed("description"), button: changed("button") };
+};
+
 /** 저장하기 전의 내용을 미리보기에 전달 */
-const toPreview = (draft: FormSettings): FrameSettings => ({
+const toPreview = (draft: FormSettings, original: FormTexts): FrameSettings => ({
+  texts: changedTexts(draft.texts, original),
   fields: draft.fields.map(({ key, label, originalLabel, required }) => ({ key, label: label.trim() || originalLabel, originalLabel, required })),
   purpose: draft.privacyPurpose,
   retention: RETENTIONS.find(({ value }) => value === draft.retentionMonths)?.label ?? "",
@@ -49,6 +57,12 @@ const toPreview = (draft: FormSettings): FrameSettings => ({
 
 const toDraft = (form: CampaignForm): FormSettings => ({
   fields: form.fields,
+  // 원래 문구에서 고칠 수 있도록 채워서 시작
+  texts: {
+    title: form.texts.title ?? form.originalTexts.title,
+    description: form.texts.description ?? form.originalTexts.description,
+    button: form.texts.button ?? form.originalTexts.button,
+  },
   completionMessage: form.completionMessage,
   resourceUrl: form.resourceUrl ?? "",
   privacyPurpose: form.privacyPurpose,
@@ -120,7 +134,7 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
     event.preventDefault();
     setMessage("");
     status.reset();
-    save.mutate(draft);
+    save.mutate({ ...draft, texts: changedTexts(draft.texts, form.originalTexts) });
   }
 
   return (
@@ -140,6 +154,13 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
               </Button>
             )}
           </Panel>
+          <TextSettings
+            texts={draft.texts}
+            original={form.originalTexts}
+            published={form.published}
+            errors={fieldErrors}
+            onChange={(texts) => change({ texts })}
+          />
           <Panel>
             <h2 className="text-base font-bold">
               입력칸 <span className="text-muted-foreground">{draft.fields.length}</span>
@@ -270,14 +291,14 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
       </form>
       <PreviewPanel
         src={formPreviewUrl(form.templateId)}
-        settings={toPreview(draft)}
+        settings={toPreview(draft, form.originalTexts)}
         completion={(theme) => <Completion message={draft.completionMessage} resourceUrl={draft.resourceUrl} theme={theme} />}
       />
       {dialog === "publish" && (
         <Dialog title="신청 폼을 공개할까요?" onClose={() => setDialog(null)}>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-muted-foreground">
             <li>공개하면 템플릿과 입력칸의 종류를 바꿀 수 없습니다.</li>
-            <li>표시 이름, 개인정보 안내, 완료 문구는 공개한 뒤에도 바꿀 수 있습니다.</li>
+            <li>문구, 표시 이름, 개인정보 안내, 완료 화면은 공개한 뒤에도 바꿀 수 있습니다.</li>
           </ul>
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setDialog(null)}>
@@ -311,7 +332,7 @@ function TemplateDialog({ id, current, onChanged, onClose }: TemplateDialogProps
   return (
     <Dialog title="템플릿 변경" onClose={onClose} className="max-w-140">
       <p className="mt-1 text-muted-foreground">
-        입력칸 설정은 새 템플릿에 맞춰 다시 만들어집니다. 개인정보 안내와 완료 화면 설정은 그대로 유지됩니다.
+        입력칸 설정은 새 템플릿에 맞춰 다시 만들어집니다. 바꾼 문구, 개인정보 안내, 완료 화면 설정은 그대로 유지됩니다.
       </p>
       <TemplatePicker value={selected} onChange={setSelected} />
       <p role="alert" className="mt-3 text-destructive empty:hidden">

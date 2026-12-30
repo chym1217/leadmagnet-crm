@@ -95,6 +95,17 @@ class HtmlAnalyzerTest {
 	}
 
 	@Test
+	@DisplayName("입력칸이나 버튼을 감싼 문구 표시는 바꾸면 함께 사라지므로 제외")
+	void ignoresTextAroundInputs() {
+		HtmlAnalysis analysis = HtmlAnalyzer.analyze("""
+				<div data-edit="title">제목<form><input name="email"><p data-edit="button"><button>받기</button></p></form></div>
+				<p data-edit="description">설명</p>
+				""");
+
+		assertThat(analysis.texts()).isEqualTo(new DetectedTexts(null, "설명", null));
+	}
+
+	@Test
 	@DisplayName("입력칸이 없는 검색 form이 앞에 있어도 신청 form을 찾음")
 	void skipsEmptyForm() {
 		assertThat(HtmlAnalyzer.analyze("<form><button>메뉴</button></form><form><input name=email></form>").fields())

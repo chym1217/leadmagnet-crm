@@ -371,6 +371,8 @@
   "fields": [
     { "key": "email", "label": "이메일", "originalLabel": "이메일", "kind": "EMAIL", "inputType": "email", "options": [], "required": true }
   ],
+  "texts": { "title": "1월 인스타 성장 가이드", "description": null, "button": null },
+  "originalTexts": { "title": "무료 자료 신청하기", "description": "아래 정보를 입력하고 신청해 주세요.", "button": "신청하기" },
   "completionMessage": "신청해 주셔서 감사합니다.",
   "resourceUrl": "https://example.com/guide",
   "privacyPurpose": "무료 자료 제공 및 안내",
@@ -383,6 +385,8 @@
 |---|---|
 | `published` | 한 번이라도 공개했는지 여부. `true`면 HTML과 입력칸의 종류를 바꿀 수 없습니다. |
 | `fields[].originalLabel` | HTML에 적힌 이름 |
+| `texts` | 이 캠페인에서 바꾼 제목, 설명, 버튼 문구. 바꾸지 않았으면 `null`입니다. |
+| `originalTexts` | HTML의 원래 문구. HTML에 `data-edit` 표시가 없어 바꿀 수 없으면 `null`입니다. |
 | `resourceUrl` | 신청 완료 화면의 자료 링크. 없으면 `null`입니다. |
 
 ### 신청 폼 설정 저장
@@ -392,6 +396,7 @@
 ```json
 {
   "fields": [{ "key": "email", "label": "이메일", "kind": "EMAIL", "required": true }],
+  "texts": { "title": "1월 인스타 성장 가이드", "description": null, "button": null },
   "completionMessage": "신청해 주셔서 감사합니다.",
   "resourceUrl": "https://example.com/guide",
   "privacyPurpose": "무료 자료 제공 및 안내",
@@ -406,6 +411,9 @@
 | `fields[].label` | 문자열, 50자까지 | 예 | 표시 이름 |
 | `fields[].kind` | `NAME`, `EMAIL`, `PHONE`, `ETC` | 예 | `ETC`를 뺀 종류는 각각 한 칸에만 지정할 수 있습니다. 선택하는 칸은 `ETC`만 사용할 수 있습니다. |
 | `fields[].required` | `true`, `false` | 예 | 필수 여부 |
+| `texts.title` | 문자열, 100자까지 | 아니요 | 제목. 비우면 HTML의 원래 문구를 표시합니다. 문구는 모두 글자로만 처리하고, 공개한 뒤에도 바꿀 수 있습니다. |
+| `texts.description` | 문자열, 300자까지 | 아니요 | 설명. 비우면 HTML의 원래 문구를 표시합니다. |
+| `texts.button` | 문자열, 30자까지 | 아니요 | 버튼 문구. 비우면 HTML의 원래 문구를 표시합니다. |
 | `completionMessage` | 문자열, 300자까지 | 예 | 신청 완료 문구 |
 | `resourceUrl` | `http://`나 `https://` 주소, 1000자까지 | 아니요 | 자료 링크 |
 | `privacyPurpose` | 문자열, 200자까지 | 예 | 개인정보 수집 목적 |
@@ -534,6 +542,7 @@
 ```json
 {
   "fields": [{ "key": "email", "label": "받을 이메일", "originalLabel": "이메일", "required": true }],
+  "texts": { "title": "1월 인스타 성장 가이드", "description": null, "button": null },
   "purpose": "무료 자료 제공 및 안내",
   "retention": "1년",
   "marketing": true,
@@ -546,6 +555,7 @@
 | `originalLabel` | HTML에 적힌 이름 |
 | `purpose`, `retention` | 개인정보 수집 목적과 보유 기간 |
 | `marketing` | 광고 수신 동의를 받는지 여부 |
+| `texts` | 이 캠페인에서 바꾼 제목, 설명, 버튼 문구. `null`이면 HTML의 원래 문구를 표시합니다. |
 | `consentVersion` | 동의 문구의 버전. 신청할 때 그대로 보냅니다. |
 
 ### 폼 HTML

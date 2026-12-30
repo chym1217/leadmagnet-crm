@@ -225,7 +225,8 @@ public final class HtmlAnalyzer {
 
 	private static String text(Document document, String name) {
 		Element element = document.selectFirst("[data-edit=" + name + "]");
-		if (element == null) {
+		// 문구를 바꾸면 안에 있는 태그가 사라지므로 입력칸이나 버튼을 감싼 표시는 제외
+		if (element == null || element.select("form, input, select, textarea, button").stream().anyMatch(e -> e != element)) {
 			return null;
 		}
 		if (element.normalName().equals("input")) {

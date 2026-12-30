@@ -4,9 +4,12 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { readSubmission, type Submission } from "./submission";
 import { type FormTheme, readTheme } from "./theme";
 
+/** 캠페인에서 바꾼 문구. null이면 HTML의 원래 문구 */
+export type FormTexts = Record<"title" | "description" | "button", string | null>;
 /** 캠페인마다 다른 표시 내용. 서버의 form-runtime.js가 받아 적용 */
 export type FrameSettings = {
   fields: { key: string; label: string; originalLabel: string; required: boolean }[];
+  texts: FormTexts;
   purpose: string;
   retention: string;
   marketing: boolean;

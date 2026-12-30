@@ -44,6 +44,12 @@ public class Form {
 
 	private Instant publishedAt;
 
+	private String title;
+
+	private String description;
+
+	private String buttonText;
+
 	private String completionMessage = "신청해 주셔서 감사합니다.";
 
 	private String resourceUrl;
@@ -97,6 +103,9 @@ public class Form {
 		if (status == FormStatus.OPEN) {
 			requireContact();
 		}
+		title = settings.texts().title();
+		description = settings.texts().description();
+		buttonText = settings.texts().button();
 		completionMessage = settings.completionMessage();
 		resourceUrl = settings.resourceUrl();
 		privacyPurpose = settings.privacyPurpose();
@@ -179,6 +188,11 @@ public class Form {
 
 	public boolean isPublished() {
 		return publishedAt != null;
+	}
+
+	/** 이 캠페인에서 바꾼 문구. 바꾸지 않은 문구는 null */
+	public FormSettings.Texts getTexts() {
+		return new FormSettings.Texts(title, description, buttonText);
 	}
 
 	public String getCompletionMessage() {

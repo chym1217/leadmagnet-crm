@@ -150,7 +150,7 @@ public class DemoDataInitializer implements ApplicationRunner {
 		Form form = campaignService.lock(id);
 		campaignService.changeForm(id, new FormSettings(form.getFields().stream()
 			.map(f -> new FormSettings.Field(f.getFieldKey(), f.getLabel(), f.getKind(), f.isRequired()))
-			.toList(), "신청해 주셔서 감사합니다.\n아래 버튼을 눌러 자료를 확인해 주세요.", "https://example.com/guide",
+			.toList(), null, "신청해 주셔서 감사합니다.\n아래 버튼을 눌러 자료를 확인해 주세요.", "https://example.com/guide",
 				TEMPLATES.get(demo.file()) + " 제공 및 안내", 12, demo.marketing()));
 		Map<Channel, Long> linkIds = new EnumMap<>(Channel.class);
 		if (demo.status() != FormStatus.DRAFT) {

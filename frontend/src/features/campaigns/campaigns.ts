@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { FormTexts } from "@/features/public-form/isolated-frame";
 import type { Field, Page } from "@/features/templates/templates";
 import { api } from "@/lib/api";
 import type { Channel } from "./channels";
@@ -18,14 +19,15 @@ export type Campaign = { id: number; name: string; status: FormStatus; templateI
 export type FormField = Field & { originalLabel: string };
 export type FormSettings = {
   fields: FormField[];
+  texts: FormTexts;
   completionMessage: string;
   resourceUrl: string | null;
   privacyPurpose: string;
   retentionMonths: number;
   marketingEnabled: boolean;
 };
-/** published가 true면 HTML과 입력칸 종류를 바꿀 수 없음 */
-export type CampaignForm = FormSettings & { status: FormStatus; published: boolean; templateId: number; templateName: string };
+/** published가 true면 HTML과 입력칸 종류를 바꿀 수 없음. originalTexts가 null인 문구는 HTML에 표시가 없어 바꿀 수 없음 */
+export type CampaignForm = FormSettings & { originalTexts: FormTexts; status: FormStatus; published: boolean; templateId: number; templateName: string };
 export type Link = { channel: Channel; code: string; path: string; createdAt: string };
 
 const PATH = "/api/admin/campaigns";

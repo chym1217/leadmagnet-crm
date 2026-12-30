@@ -1,5 +1,5 @@
 // 등록한 HTML을 신청 폼으로 표시할 때 함께 넣는 스크립트. 격리된 iframe 안에서 실행
-// 화면이 보낸 캠페인 설정으로 표시 이름과 필수 여부를 바꾸고, 신청 버튼 위에 개인정보 동의 영역을 표시
+// 화면이 보낸 캠페인 설정으로 제목, 설명, 버튼 문구, 표시 이름, 필수 여부를 바꾸고, 신청 버튼 위에 개인정보 동의 영역을 표시
 // 신청 버튼을 누르면 입력한 값을 모아 화면에 전달하고, 완료 화면이 같은 분위기로 보이도록 폼의 색도 전달
 (() => {
   "use strict";
@@ -16,6 +16,8 @@
   let sending = false;
   let consent;
   const labels = new Map();
+  /** 캠페인마다 바꾸는 문구의 태그와 원래 내용 */
+  const texts = new Map();
   /** 모든 칸에 똑같이 쓸 표시. HTML에 있는 표시의 모양을 따르고, 없으면 필수만 글자로 표시 */
   let requiredMark;
   let optionalMark;
@@ -24,6 +26,7 @@
     form = [...document.querySelectorAll("form")].find((candidate) => candidate.querySelector(INPUTS));
     if (!form) return false;
     button = findButton();
+    ["title", "description", "button"].forEach(rememberText);
     consent = createConsent();
     return true;
   }
@@ -38,6 +41,25 @@
     added.textContent = "신청하기";
     form.append(added);
     return added;
+  }
+
+  /** 서버의 HtmlAnalyzer와 같은 기준. 입력칸이나 버튼을 감싼 표시는 바꾸면 함께 사라지므로 제외 */
+  function rememberText(name) {
+    const element = document.querySelector(`[data-edit="${name}"]`);
+    if (!element || element.querySelector("form,input,select,textarea,button")) return;
+    texts.set(name, { element, original: element.tagName === "INPUT" ? element.value : [...element.childNodes] });
+  }
+
+  /** 태그를 넣어도 실행되지 않도록 글자로만 넣고, 줄바꿈만 br로 표시. 값이 없으면 원래 내용으로 복원 */
+  function applyTexts() {
+    texts.forEach(({ element, original }, name) => {
+      // 신청하는 동안의 버튼 문구는 유지하고, 끝난 뒤 다시 적용
+      if (sending && element === button) return;
+      const text = settings.texts[name];
+      if (element.tagName === "INPUT") element.value = text ?? original;
+      else if (text) element.replaceChildren(...text.split("\n").flatMap((line, i) => (i === 0 ? [line] : [document.createElement("br"), line])));
+      else element.replaceChildren(...original);
+    });
   }
 
   const inputsOf = (key) => [...form.querySelectorAll(INPUTS)].filter((input) => (input.getAttribute("name") ?? "").trim() === key);
@@ -215,6 +237,7 @@
       optionalMark = findMark(true);
       sendTheme();
     }
+    applyTexts();
     settings.fields.forEach(applyField);
     consent.getElementById("purpose").textContent = settings.purpose;
     consent.getElementById("items").textContent = settings.fields.map((field) => field.label).join(", ");
@@ -260,8 +283,11 @@
       buttonContent = isInput ? button.value : [...button.childNodes];
       if (isInput) button.value = "신청하는 중";
       else button.replaceChildren("신청하는 중");
-    } else if (isInput) button.value = buttonContent;
+      return;
+    }
+    if (isInput) button.value = buttonContent;
     else button.replaceChildren(...buttonContent);
+    applyTexts();
   }
 
   function submit() {

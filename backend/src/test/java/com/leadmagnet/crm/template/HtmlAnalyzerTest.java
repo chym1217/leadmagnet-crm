@@ -75,11 +75,21 @@ class HtmlAnalyzerTest {
 	}
 
 	@Test
-	@DisplayName("이메일 칸이 두 개면 첫 번째만 이메일로 분류")
+	@DisplayName("이메일 칸이 두 개면 첫 번째만 이메일로, 날짜와 긴 글과 상담 시간은 기타로 분류")
 	void onlyFirstContact() {
 		assertThat(analyzeForm("<input type=email name=a><input type=email name=b>").fields())
 			.extracting(DetectedField::kind)
 			.containsExactly(FieldKind.EMAIL, FieldKind.ETC);
+		// 이름에 전화나 이메일이 있어도 날짜와 긴 글은 연락 수단이 아님
+		assertThat(analyzeForm("""
+				<label>전화 상담 희망일<input type="date" name="call_date"></label><label>연락처<input type="tel" name="phone"></label>
+				<label>이메일로 받고 싶은 내용<textarea name="want"></textarea></label>
+				""").fields()).extracting(DetectedField::kind).containsExactly(FieldKind.ETC, FieldKind.PHONE, FieldKind.ETC);
+		assertThat(analyzeForm("""
+				<label>전화 상담 가능 시간<input name="phone_time"></label><label>이메일 수신 여부<input name="news"></label>
+				<label>연락 받을 전화<input name="call"></label><label>이메일 (답장 시간은 평일)<input type="email" name="mail"></label>
+				""").fields()).extracting(DetectedField::kind)
+			.containsExactly(FieldKind.ETC, FieldKind.ETC, FieldKind.PHONE, FieldKind.EMAIL);
 	}
 
 	@Test
@@ -126,6 +136,28 @@ class HtmlAnalyzerTest {
 				"name이 없는 입력칸 1개는 저장되지 않습니다.", "파일 첨부 칸 1개는 사용할 수 없습니다.",
 				"외부 이미지, 폰트, 스크립트 3개는 표시되지 않습니다.");
 		assertThat(analyzeForm("<input name=email>").warnings()).isEmpty();
+		HtmlAnalysis split = analyzeForm("""
+				<fieldset><legend>관심 주제</legend><label><input type="checkbox" name="topic_planning">기획</label>
+				<label><input type="checkbox" name="topic_editing">편집</label></fieldset>
+				""");
+		assertThat(split.fields()).extracting(DetectedField::key).containsExactly("topic_planning", "topic_editing");
+		assertThat(split.warnings()).containsExactly(
+				"선택지가 각각 다른 항목으로 저장됩니다: 관심 주제. 한 항목으로 저장하려면 선택지의 name을 모두 같게 바꿔 다시 등록해 주세요.");
+		assertThat(analyzeForm("""
+				<fieldset><legend>관심 주제</legend><label><input type="checkbox" name="topic" value="기획">기획</label>
+				<label><input type="checkbox" name="topic" value="편집">편집</label></fieldset>
+				<fieldset><legend>요일</legend><input type="checkbox" name="day" value="월"></fieldset>
+				<fieldset><legend>기본 정보</legend><input type="radio" name="job" value="학생"><input type="radio" name="job" value="직장인">
+				<input type="radio" name="age" value="20대"><input type="radio" name="age" value="30대"></fieldset>
+				""").warnings()).isEmpty();
+		assertThat(analyzeForm("""
+				<fieldset><legend>직업</legend><input type="radio" name="job1" value="학생"><input type="radio" name="job2" value="직장인"></fieldset>
+				<fieldset><legend>주제</legend><input type="checkbox" name="topic"><input type="checkbox" name="topic"></fieldset>
+				<fieldset><legend>요일</legend><input type="radio" name="day" value=""><input type="radio" name="day" value="화"></fieldset>
+				""").warnings()).containsExactly(
+				"고른 것과 다른 답이 저장될 수 있습니다: 주제. 선택지마다 value에 선택지 이름을 넣어 다시 등록해 주세요.",
+				"고른 것과 다른 답이 저장될 수 있습니다: 요일. 선택지마다 value에 선택지 이름을 넣어 다시 등록해 주세요.",
+				"선택지가 각각 다른 항목으로 저장됩니다: 직업. 한 항목으로 저장하려면 선택지의 name을 모두 같게 바꿔 다시 등록해 주세요.");
 	}
 
 	@ParameterizedTest(name = "{1}")

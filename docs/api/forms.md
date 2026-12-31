@@ -91,7 +91,7 @@ HTML에서 입력칸과 수정할 수 있는 문구를 찾아 미리보기와 �
 | `fields[].inputType` | HTML의 입력 형태. 예: `text`, `email`, `select`, `checkbox`, `textarea` |
 | `fields[].options` | 드롭다운, 라디오, 체크박스의 선택지. 그 외 입력칸은 빈 배열입니다. |
 | `texts` | `data-edit` 속성으로 표시한 제목, 설명, 버튼 문구. 표시가 없으면 `null`입니다. |
-| `warnings` | 등록할 수 있지만 표시되거나 저장되지 않는 내용의 안내 |
+| `warnings` | 등록할 수 있지만 표시되지 않거나 잘못 저장될 수 있는 내용의 안내 |
 | `previewHtml` | CSP를 `<meta>`로 추가한 HTML. `<meta>`로는 `sandbox`를 적용할 수 없으므로 `allow-same-origin`이 없는 sandbox iframe에서만 표시해야 합니다. |
 
 **오류**

@@ -25,9 +25,13 @@ public final class HtmlAnalyzer {
 	private static final String LINE_BREAK = "\u0001";
 	private static final Set<String> NOT_INPUT = Set.of("submit", "button", "reset", "image", "hidden");
 	private static final Set<String> CHOICE = Set.of("radio", "checkbox");
+	/** 이름에 전화나 이메일이 있어도 연락 수단이 아닌 칸. 날짜가 연락처로 저장되면 다른 신청자가 중복으로 처리됨 */
+	private static final Set<String> NOT_CONTACT = Set.of("date", "time", "datetime-local", "month", "week", "textarea");
 
 	private static final Pattern EMAIL = Pattern.compile("e-?mail|이메일|메일 ?주소", Pattern.CASE_INSENSITIVE);
 	private static final Pattern PHONE = Pattern.compile("phone|mobile|^tel$|연락처|전화|휴대폰|핸드폰", Pattern.CASE_INSENSITIVE);
+	/** 전화 상담 가능 시간처럼 연락 수단이 아닌 칸의 이름 */
+	private static final Pattern NOT_CONTACT_LABEL = Pattern.compile("시간|날짜|요일|일정|희망일|방법|내용|여부");
 	private static final Pattern NAME_KEY = Pattern.compile("(user|full|your|customer)?[-_]?name", Pattern.CASE_INSENSITIVE);
 	private static final Pattern NAME_LABEL = Pattern.compile("(이름|성함|성명)\\s*\\*?");
 	/** 필수 여부는 따로 저장하므로 이름에서 제외 */
@@ -95,6 +99,7 @@ public final class HtmlAnalyzer {
 
 		List<DetectedField> fields = new ArrayList<>();
 		Set<FieldKind> used = EnumSet.noneOf(FieldKind.class);
+		Map<List<Object>, List<String>> split = new LinkedHashMap<>();
 		boolean consent = false;
 		for (Map.Entry<String, List<Element>> group : groups.entrySet()) {
 			String key = group.getKey();
@@ -117,10 +122,23 @@ public final class HtmlAnalyzer {
 			if (type.equals("select") && options.isEmpty()) {
 				warnings.add("선택지가 없는 드롭다운이 있습니다: " + label + ". 선택지를 넣어 다시 등록해 주세요.");
 			}
+			// value가 없거나 같으면 어떤 선택지를 골랐는지 알 수 없음
+			if (options.stream().anyMatch(option -> option.value().isBlank())
+					|| options.stream().map(option -> option.value().strip()).distinct().count() < options.size()) {
+				warnings.add("고른 것과 다른 답이 저장될 수 있습니다: " + label + ". 선택지마다 value에 선택지 이름을 넣어 다시 등록해 주세요.");
+			}
+			// radio는 한 fieldset에 여러 항목을 넣는 경우가 많아 선택지가 하나뿐일 때만 확인
+			Element fieldset = type.equals("checkbox") || (type.equals("radio") && elements.size() == 1) ? first.closest("fieldset") : null;
+			if (fieldset != null) {
+				split.computeIfAbsent(List.of(fieldset, type), k -> new ArrayList<>()).add(label);
+			}
 			consent |= type.equals("checkbox") && CONSENT.matcher(key + " " + label).find();
 			fields.add(new DetectedField(key, label, kind, type, options,
 					elements.stream().anyMatch(e -> e.hasAttr("required"))));
 		}
+		// 선택지마다 name이 다르면 신청자 명단에서 서로 다른 항목으로 나뉨
+		split.values().stream().filter(labels -> labels.size() > 1).forEach(labels -> warnings
+			.add("선택지가 각각 다른 항목으로 저장됩니다: " + labels.getFirst() + ". 한 항목으로 저장하려면 선택지의 name을 모두 같게 바꿔 다시 등록해 주세요."));
 		if (consent) {
 			warnings.add("동의 칸이 있습니다. 개인정보 동의는 시스템이 자동으로 표시하므로 HTML에서 빼는 것을 권장합니다.");
 		}
@@ -142,13 +160,22 @@ public final class HtmlAnalyzer {
 	}
 
 	private static FieldKind kind(String key, String label, String type) {
-		if (CHOICE.contains(type) || type.equals("select")) {
+		if (CHOICE.contains(type) || type.equals("select") || NOT_CONTACT.contains(type)) {
 			return FieldKind.ETC;
 		}
-		if (type.equals("email") || EMAIL.matcher(key).find() || EMAIL.matcher(label).find()) {
+		if (type.equals("email")) {
 			return FieldKind.EMAIL;
 		}
-		if (type.equals("tel") || PHONE.matcher(key).find() || PHONE.matcher(label).find()) {
+		if (type.equals("tel")) {
+			return FieldKind.PHONE;
+		}
+		if (NOT_CONTACT_LABEL.matcher(label).find()) {
+			return FieldKind.ETC;
+		}
+		if (EMAIL.matcher(key).find() || EMAIL.matcher(label).find()) {
+			return FieldKind.EMAIL;
+		}
+		if (PHONE.matcher(key).find() || PHONE.matcher(label).find()) {
 			return FieldKind.PHONE;
 		}
 		return NAME_KEY.matcher(key).matches() || NAME_LABEL.matcher(label).matches() ? FieldKind.NAME : FieldKind.ETC;

@@ -18,7 +18,7 @@
 | `frontend/` | 관리자 화면과 공개 신청 폼. Next.js 16, React 19, TypeScript, Tailwind 4, shadcn/ui, TanStack Query |
 | `e2e/` | 실제 브라우저 테스트. Playwright |
 | `docs/adr/` | 결정 기록 |
-| `docs/api.md` | API 문서 |
+| `docs/api.md` | API 문서의 첫 페이지. 상세 설명은 `docs/api/` |
 
 - 브라우저는 Next.js 주소로만 요청하고, Next.js가 `/api`를 API 서버로 전달한다. API 서버와 DB는 외부에 열지 않는다.
 - 관리자 화면은 `/admin`, 공개 폼은 `/f/{코드}`, 관리자 API는 `/api/admin`, 공개 API는 `/api/public` 아래에 둔다.

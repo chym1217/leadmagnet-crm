@@ -1,5 +1,6 @@
 import { expect, type FrameLocator, type Page, test } from "@playwright/test";
-import { createLink, loginAsAdmin, publish } from "./admin";
+import { createCampaignFrom, createLink, loginAsAdmin, publish } from "./admin";
+import { formOf, openAsVisitor } from "./visitor";
 
 const ATTEMPTS = ["쿠키", "브라우저 저장소", "관리자 화면 읽기", "관리자 API", "관리자 API 변경", "외부 전송", "새 창", "관리자 화면 이동"];
 
@@ -101,4 +102,50 @@ test("미리보기에서 신청 버튼을 눌러도 화면이 그대로 유지�
   await button.click();
   await page.waitForTimeout(1000);
   await expect(button).toBeVisible();
+});
+
+test("신청 폼이 아닌 다른 창이나 iframe이 보낸 신청 메시지는 저장하지 않음", async ({ page, browser }) => {
+  await createCampaignFrom(page, `TEST_다른 창 메시지 ${Date.now()}`, `<form><label>이메일<input name="email" type="email" required></label><button>신청</button></form>`);
+  await publish(page);
+  const visitor = await openAsVisitor(browser, await createLink(page, "X"));
+  await expect(formOf(visitor).getByRole("button", { name: "신청" })).toBeVisible();
+  const sent: string[] = [];
+  visitor.on("request", (request) => {
+    if (request.url().endsWith("/submissions")) sent.push(request.postDataJSON().answers.email[0]);
+  });
+  // 메시지가 실제로 도착한 뒤에 확인하도록 기록
+  await visitor.evaluate(() => {
+    const received: string[] = [];
+    Object.assign(window, { received });
+    window.addEventListener("message", ({ data }) => data?.type === "leadmagnet:submit" && received.push(data.answers.email[0]));
+  });
+  const messageFrom = (name: string) => ({ type: "leadmagnet:submit", answers: { email: [`${name}@example.com`] }, privacyAgreed: true, marketingAgreed: false });
+
+  // 신청 폼과 똑같이 격리되어 origin도 같은 다른 iframe
+  await visitor.evaluate((message) => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.srcdoc = `<script>parent.postMessage(${JSON.stringify(message)}, "*")</script>`;
+    document.body.append(frame);
+  }, messageFrom("other-frame"));
+  // 신청 화면에서 열린 다른 창
+  const opened = visitor.waitForEvent("popup");
+  await visitor.evaluate(() => void window.open("about:blank"));
+  const popup = await opened;
+  await popup.evaluate((message) => (window.opener as Window).postMessage(message, "*"), messageFrom("other-window"));
+
+  await expect.poll(() => visitor.evaluate(() => (window as unknown as { received: string[] }).received.toSorted())).toEqual(["other-frame@example.com", "other-window@example.com"]);
+  await visitor.waitForTimeout(1000);
+  expect(sent).toEqual([]);
+  await expect(formOf(visitor).getByRole("button", { name: "신청" })).toBeVisible();
+
+  await page.getByRole("link", { name: "신청자", exact: true }).click();
+  await expect(page.getByText("아직 신청자가 없습니다")).toBeVisible();
+
+  // 같은 모양의 메시지도 신청 폼의 iframe이 보내면 신청. 1분 신청 횟수를 쓰지 않도록 서버 대신 응답
+  await visitor.route("**/submissions", (route) => route.fulfill({ status: 201, json: { alreadySubmitted: false, completionMessage: "완료", resourceUrl: null } }));
+  const form = await (await visitor.locator('iframe[title="신청 폼"]').elementHandle())!.contentFrame();
+  await form!.evaluate((message) => parent.postMessage(message, "*"), messageFrom("real-form"));
+  await expect(visitor.getByRole("heading", { name: "신청이 완료되었습니다" })).toBeVisible();
+  expect(sent).toEqual(["real-form@example.com"]);
 });

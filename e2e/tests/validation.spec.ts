@@ -87,7 +87,7 @@ test("틀린 칸은 모두 칸 바로 아래에 이유를 표시하고, 고친 �
   await form.getByLabel("나이").focus();
   await visitor.keyboard.type("e");
   await form.getByLabel("희망일").focus();
-  await visitor.keyboard.type("2026");
+  await visitor.keyboard.type("1");
   await form.getByLabel("홈페이지").fill("example");
   await form.getByPlaceholder("시").fill("서울");
   await form.getByPlaceholder("동").fill("역삼");

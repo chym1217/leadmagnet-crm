@@ -119,6 +119,7 @@ test("신청 폼이 아닌 다른 창이나 iframe이 보낸 신청 메시지는
     Object.assign(window, { received });
     window.addEventListener("message", ({ data }) => data?.type === "leadmagnet:submit" && received.push(data.answers.email[0]));
   });
+  const received = () => visitor.evaluate(() => (window as unknown as { received: string[] }).received.toSorted());
   const messageFrom = (name: string) => ({ type: "leadmagnet:submit", answers: { email: [`${name}@example.com`] }, privacyAgreed: true, marketingAgreed: false });
 
   // 신청 폼과 똑같이 격리되어 origin도 같은 다른 iframe
@@ -128,13 +129,15 @@ test("신청 폼이 아닌 다른 창이나 iframe이 보낸 신청 메시지는
     frame.srcdoc = `<script>parent.postMessage(${JSON.stringify(message)}, "*")</script>`;
     document.body.append(frame);
   }, messageFrom("other-frame"));
+  // 도착하기 전에 새 창을 열면 Chrome에서 이 메시지가 빠질 수 있어 먼저 확인
+  await expect.poll(received).toEqual(["other-frame@example.com"]);
   // 신청 화면에서 열린 다른 창
   const opened = visitor.waitForEvent("popup");
   await visitor.evaluate(() => void window.open("about:blank"));
   const popup = await opened;
   await popup.evaluate((message) => (window.opener as Window).postMessage(message, "*"), messageFrom("other-window"));
 
-  await expect.poll(() => visitor.evaluate(() => (window as unknown as { received: string[] }).received.toSorted())).toEqual(["other-frame@example.com", "other-window@example.com"]);
+  await expect.poll(received).toEqual(["other-frame@example.com", "other-window@example.com"]);
   await visitor.waitForTimeout(1000);
   expect(sent).toEqual([]);
   await expect(formOf(visitor).getByRole("button", { name: "신청" })).toBeVisible();

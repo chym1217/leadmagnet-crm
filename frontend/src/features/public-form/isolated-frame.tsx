@@ -8,7 +8,7 @@ import { type FormTheme, readTheme } from "./theme";
 export type FormTexts = Record<"title" | "description" | "button", string | null>;
 /** 캠페인마다 다른 표시 내용. 서버의 form-runtime.js가 받아 적용 */
 export type FrameSettings = {
-  fields: { key: string; label: string; originalLabel: string; required: boolean }[];
+  fields: { key: string; label: string; originalLabel: string; kind: "EMAIL" | "PHONE" | "NAME" | "ETC"; required: boolean }[];
   texts: FormTexts;
   purpose: string;
   retention: string;

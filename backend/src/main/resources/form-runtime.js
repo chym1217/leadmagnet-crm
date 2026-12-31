@@ -9,6 +9,16 @@
   const MARK_ONLY = new RegExp(`^${MARK}$`, "i");
   const MARK_SUFFIX = /\s*(?:[(\[]\s*(?:필수|선택|required|optional)\s*[)\]]|\*+)\s*$/i;
   const OPTIONAL = /선택|optional/i;
+  const ERROR_COLOR = "#d11a1a";
+  const ERROR_FONT = 'font: 600 14px/1.5 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere;';
+  // 서버의 AnswerReader와 같은 기준. 한 번에 모두 안내하려고 신청하기 전에도 확인하고, 저장할 때는 서버가 다시 검사
+  const EMAIL = /^[^\s@<>(),;:"]+@[^\s@.<>(),;:"]+(\.[^\s@.<>(),;:"]+)+$/;
+  const PHONE = /^\+?[0-9() .-]+$/;
+  const NUMBER = /^-?\d+(\.\d+)?$/;
+  const MAX_EMAIL = 254;
+  const MAX_NAME = 100;
+  const MAX_TEXT = 500;
+  const MAX_TEXTAREA = 2000;
 
   let form;
   let button;
@@ -16,6 +26,8 @@
   let sending = false;
   let consent;
   const labels = new Map();
+  /** 오류를 표시한 칸. 칸을 고치거나 다시 신청하면 제거 */
+  const marked = new Map();
   /** 캠페인마다 바꾸는 문구의 태그와 원래 내용 */
   const texts = new Map();
   /** 모든 칸에 똑같이 쓸 표시. HTML에 있는 표시의 모양을 따르고, 없으면 필수만 글자로 표시 */
@@ -154,11 +166,15 @@
   }
 
   /** 등록한 HTML의 스타일과 스크립트가 닿지 않도록 닫힌 Shadow DOM 사용 */
-  function createConsent() {
+  function createHost(margin) {
     const host = document.createElement("div");
-    const styles = { all: "initial", display: "block", width: "100%", "box-sizing": "border-box", margin: "16px 0", flex: "0 0 100%", "grid-column": "1 / -1" };
+    const styles = { all: "initial", display: "block", width: "100%", "box-sizing": "border-box", margin, flex: "0 0 100%", "grid-column": "1 / -1" };
     for (const [name, value] of Object.entries(styles)) host.style.setProperty(name, value, "important");
-    const root = host.attachShadow({ mode: "closed" });
+    return { host, root: host.attachShadow({ mode: "closed" }) };
+  }
+
+  function createConsent() {
+    const { host, root } = createHost("16px 0");
     // 바뀌지 않는 틀. 설정 값은 아래에서 글자로만 넣음
     root.innerHTML = `
       <style>
@@ -170,20 +186,24 @@
         dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; }
         dt { font-weight: 600; } dd { margin: 0; } p { margin: 8px 0 0; }
         .marketing { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eceef1; }
-        .error { margin-top: 10px; color: #b42318; font-weight: 600; white-space: pre-line; }
+        .error { margin: 12px 0 0; text-align: left; color: ${ERROR_COLOR}; white-space: pre-line; ${ERROR_FONT} }
+        #privacy-error { margin: 6px 0 8px 27px; }
+        section:has(#privacy-error:not([hidden])) { border-color: ${ERROR_COLOR}; }
         [hidden] { display: none; }
       </style>
       <section aria-label="개인정보 동의">
-        <label><input type="checkbox" id="privacy">개인정보 수집 및 이용 동의 (필수)</label>
+        <label><input type="checkbox" id="privacy" aria-describedby="privacy-error">개인정보 수집 및 이용 동의 (필수)</label>
+        <p class="error" id="privacy-error" hidden></p>
         <details>
           <summary>자세히 보기</summary>
           <dl><dt>목적</dt><dd id="purpose"></dd><dt>항목</dt><dd id="items"></dd><dt>보유 기간</dt><dd id="retention"></dd></dl>
           <p>동의를 거부할 수 있으며, 거부하면 신청할 수 없습니다.</p>
         </details>
         <label class="marketing"><input type="checkbox" id="marketing">광고성 정보 수신 동의 (선택)</label>
-        <p class="error" id="error" role="alert" hidden></p>
-      </section>`;
+      </section>
+      <p class="error" id="error" role="alert" hidden></p>`;
 
+    root.getElementById("privacy").addEventListener("change", () => markConsent(""));
     if (form.contains(button)) {
       // 버튼만 감싼 태그가 있으면 그 앞에 표시
       let place = button;
@@ -257,19 +277,133 @@
     return Object.fromEntries(settings.fields.map(({ key }) => [key, inputsOf(key).flatMap(valuesOf).filter((value) => value.trim())]));
   }
 
-  function showError(message) {
-    const error = consent.getElementById("error");
-    error.textContent = message;
-    error.hidden = !message;
+  function setText(id, message) {
+    const element = consent.getElementById(id);
+    element.textContent = message;
+    element.hidden = !message;
   }
 
-  /** 같은 칸을 고치면 사라지는 오류. 브라우저의 입력 안내로도 표시 */
-  function invalidate(key, message) {
-    const [input] = inputsOf(key);
-    if (!input) return;
-    input.setCustomValidity(message);
-    const clear = () => input.setCustomValidity("");
-    inputsOf(key).forEach((each) => each.addEventListener("input", clear, { once: true }));
+  /** 칸과 관계없는 안내. 동의 칸의 오류로 보이지 않도록 동의 상자 밖, 신청 버튼 바로 위에 표시 */
+  function showError(message) {
+    setText("error", message);
+    consent.getElementById("error").style.color = errorColor(consent.host);
+  }
+
+  const markConsent = (message) => setText("privacy-error", message);
+
+  /** 칸에 입력한 값이 잘못된 이유. 문제가 없으면 빈 문자열 */
+  function reasonOf({ key, kind, required }, values) {
+    const inputs = inputsOf(key);
+    if (inputs.length === 0) return "";
+    const { type } = inputs[0];
+    const group = type === "checkbox" || type === "radio";
+    if (inputs.some((input) => input.validity.badInput)) {
+      return type === "number" ? "숫자로 입력해 주세요." : type === "time" ? "시간을 끝까지 입력해 주세요." : "날짜를 끝까지 입력해 주세요.";
+    }
+    if (required && values.length === 0) {
+      if ((type === "checkbox" && inputs.length > 1) || type === "select-multiple") return "하나 이상 선택해 주세요.";
+      return group || type === "select-one" ? "선택해 주세요." : "입력해 주세요.";
+    }
+    const reason = group || type.startsWith("select") || values.length === 0 ? "" : textReason(kind, type, values[0].trim());
+    if (reason) return reason;
+    if (inputs.some((input) => input.validity.typeMismatch)) return "주소 형식이 올바르지 않습니다. 예: https://example.com";
+    // min, max, pattern처럼 HTML에 직접 넣은 조건은 브라우저가 알려 주는 이유 사용
+    return inputs.find((input) => !input.validity.valid)?.validationMessage ?? "";
+  }
+
+  function textReason(kind, type, value) {
+    if (kind === "PHONE") {
+      const numbers = value.replace(/\D/g, "");
+      const digits = value.startsWith("+82") ? numbers.replace(/^820*/, "0") : numbers;
+      return PHONE.test(value) && digits.length >= 8 && digits.length <= 15 ? "" : "연락처 형식이 올바르지 않습니다. 예: 010-1234-5678";
+    }
+    if (kind === "EMAIL" || (kind === "ETC" && type === "email")) {
+      return value.length <= MAX_EMAIL && EMAIL.test(value) ? "" : "이메일 형식이 올바르지 않습니다. 예: name@example.com";
+    }
+    const max = kind === "NAME" ? MAX_NAME : type === "textarea" ? MAX_TEXTAREA : MAX_TEXT;
+    if (value.length > max) return `${max}자까지 입력할 수 있습니다.`;
+    return kind === "ETC" && (type === "number" || type === "range") && !NUMBER.test(value) ? "숫자로 입력해 주세요." : "";
+  }
+
+  /**
+   * 오류를 넣을 위치. 이 태그 바로 뒤에 표시
+   * 입력칸이 가로로 놓여 있으면 배치가 깨지지 않도록 줄 전체의 아래에 표시하고, 여러 칸이 함께 있으면 칸 이름을 붙임
+   */
+  function placeOf(inputs) {
+    const last = inputs.at(-1);
+    const next = last.nextElementSibling;
+    let spot = last;
+    if (last.type === "radio" || last.type === "checkbox") spot = last.closest("label") ?? last;
+    if (spot === last && last.id && next?.tagName === "LABEL" && next.htmlFor === last.id) spot = next;
+    let shared = false;
+    const top = last.getBoundingClientRect();
+    const besides = (other) => {
+      const box = other.getBoundingClientRect();
+      return !inputs.includes(other) && box.height > 0 && box.top < top.bottom && box.bottom > top.top;
+    };
+    for (let row = spot.parentElement; row !== form && form.contains(row); row = row.parentElement) {
+      const { display, flexDirection, gridTemplateColumns } = getComputedStyle(row);
+      const flexRow = display.includes("flex") && flexDirection.startsWith("row");
+      const columns = display.includes("grid") && gridTemplateColumns.split(" ").length > 1;
+      if (!flexRow && !columns) break;
+      const others = [...row.querySelectorAll(INPUTS)].filter((other) => !inputs.includes(other));
+      if (others.some(besides)) shared = true;
+      else if (columns && others.length > 0) break;
+      spot = row;
+    }
+    return { spot, shared };
+  }
+
+  /** 어두운 바탕에서도 읽히는 빨강 */
+  function errorColor(element) {
+    const parents = [];
+    for (let el = element.parentElement; el; el = el.parentElement) parents.unshift(el);
+    const [r, g, b] = parents.reduce(paint, [255, 255, 255]);
+    return r * 0.299 + g * 0.587 + b * 0.114 < 128 ? "#ffb4ab" : ERROR_COLOR;
+  }
+
+  /** 칸 바로 아래에 빨간 글씨로 이유 표시. 브라우저의 말풍선은 글씨를 가려 사용하지 않음. 표시할 자리가 없으면 false */
+  function mark({ key, label }, message) {
+    const inputs = inputsOf(key);
+    if (inputs.length === 0) return false;
+    const { spot, shared } = placeOf(inputs);
+    const { host, root } = createHost("6px 0 0");
+    const text = document.createElement("p");
+    text.style.cssText = `margin: 0; text-align: left; ${ERROR_FONT}`;
+    text.style.color = errorColor(spot);
+    text.textContent = shared ? `${label}: ${message}` : message;
+    root.append(text);
+    // 같은 줄에 있는 칸은 칸 순서대로 표시
+    let place = spot;
+    const hosts = [...marked.values()].map((saved) => saved.host);
+    while (hosts.includes(place.nextElementSibling)) place = place.nextElementSibling;
+    place.after(host);
+    marked.set(key, { inputs, host });
+    // 화면 낭독기는 Shadow DOM 안의 글자를 칸과 연결할 수 없어 이유를 칸에도 지정
+    inputs.forEach((input) => {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-description", message);
+    });
+    return host.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? host.getClientRects().length > 0;
+  }
+
+  function unmark(key) {
+    const saved = marked.get(key);
+    if (!saved) return;
+    marked.delete(key);
+    saved.host.remove();
+    saved.inputs.forEach((input) => ["aria-invalid", "aria-description"].forEach((name) => input.removeAttribute(name)));
+  }
+
+  /** 칸마다 이유를 표시하고 첫 번째 칸으로 이동. 숨겨진 칸의 이유는 신청 버튼 위에 표시 */
+  function showReasons(reasons) {
+    const hidden = reasons.filter(([field, message]) => !mark(field, message)).map(([{ label }, message]) => `${label}: ${message}`);
+    showError(hidden.join("\n"));
+    const first = [...marked.values()].find(({ host }) => host.getClientRects().length > 0);
+    first?.inputs[0].focus({ preventScroll: true });
+    // 칸과 이유가 함께 보이도록 이동
+    [first?.host, first?.inputs[0]].forEach((el) => el?.scrollIntoView({ block: "nearest", behavior: "instant" }));
+    if (!first && hidden.length > 0) consent.getElementById("error").scrollIntoView({ block: "center", behavior: "instant" });
   }
 
   /** 입력 내용을 지우지 않고 신청 버튼만 잠금 */
@@ -292,18 +426,19 @@
 
   function submit() {
     if (!settings?.open || sending) return;
-    showError("");
+    [...marked.keys()].forEach(unmark);
+    markConsent("");
     const answers = collect();
-    // 여러 개 선택은 브라우저가 필수 여부를 확인하지 않음
-    settings.fields
-      .filter(({ key, required }) => required && answers[key].length === 0 && inputsOf(key).length > 1)
-      .forEach(({ key }) => invalidate(key, "하나 이상 선택해 주세요."));
+    const reasons = settings.fields.map((field) => [field, reasonOf(field, answers[field.key])]).filter(([, message]) => message);
+    if (!isChecked("privacy")) markConsent("개인정보 수집 및 이용에 동의해 주세요.");
+    showReasons(reasons);
+    if (reasons.length > 0) return;
+    // 설정에 없는 칸이 HTML의 조건에 맞지 않으면 이유를 표시할 자리가 없어 말풍선 사용
     if (!form.reportValidity()) {
       showError("입력한 내용을 확인해 주세요.");
       return;
     }
     if (!isChecked("privacy")) {
-      showError("개인정보 수집 및 이용에 동의해 주세요.");
       consent.getElementById("privacy").focus();
       return;
     }
@@ -313,12 +448,14 @@
 
   function fail({ message, fieldErrors, resetConsent }) {
     setSending(false);
-    const errors = settings.fields.filter(({ key }) => fieldErrors[key]);
-    errors.forEach(({ key }) => invalidate(key, fieldErrors[key]));
-    showError([message, ...errors.map(({ key, label }) => `${label}: ${fieldErrors[key]}`)].join("\n"));
     if (resetConsent) consent.getElementById("privacy").checked = false;
-    if (errors.length > 0) form.reportValidity();
-    else consent.getElementById("error").scrollIntoView({ block: "center" });
+    const reasons = settings.fields.filter(({ key }) => fieldErrors[key]).map((field) => [field, fieldErrors[field.key]]);
+    if (reasons.length > 0) {
+      showReasons(reasons);
+      return;
+    }
+    showError(message);
+    consent.getElementById("error").scrollIntoView({ block: "center" });
   }
 
   // 등록한 HTML의 스크립트보다 먼저 받아, 가짜 완료 안내나 다른 전송이 실행되지 않도록 중단.
@@ -332,6 +469,11 @@
       submit();
     },
     true,
+  );
+
+  // 고치기 시작한 칸의 오류만 제거
+  ["input", "change"].forEach((type) =>
+    addEventListener(type, ({ target }) => [...marked].filter(([, { inputs }]) => inputs.includes(target)).forEach(([key]) => unmark(key)), true),
   );
 
   addEventListener("message", (event) => {

@@ -6,6 +6,7 @@ import com.leadmagnet.crm.campaign.FormSettings;
 import com.leadmagnet.crm.common.ApiException;
 import com.leadmagnet.crm.publicform.PublicFormService.OpenForm;
 import com.leadmagnet.crm.publicform.PublicFormService.Submitted;
+import com.leadmagnet.crm.template.FieldKind;
 import com.leadmagnet.crm.template.IsolatedHtml;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -46,8 +47,11 @@ public class PublicFormController {
 	private final SubmissionLimiter limiter;
 	private final boolean secureCookie;
 
-	/** @param originalLabel HTML에 적힌 이름 */
-	public record FieldResponse(String key, String label, String originalLabel, boolean required) {
+	/**
+	 * @param originalLabel HTML에 적힌 이름
+	 * @param kind 신청하기 전에 형식을 안내할 때 사용
+	 */
+	public record FieldResponse(String key, String label, String originalLabel, FieldKind kind, boolean required) {
 	}
 
 	/**
@@ -63,7 +67,7 @@ public class PublicFormController {
 			return new FormResponse(
 					form.getFields()
 						.stream()
-						.map(f -> new FieldResponse(f.getFieldKey(), f.getLabel(), originals.get(f.getFieldKey()), f.isRequired()))
+						.map(f -> new FieldResponse(f.getFieldKey(), f.getLabel(), originals.get(f.getFieldKey()), f.getKind(), f.isRequired()))
 						.toList(),
 					form.getTexts(), form.getPrivacyPurpose(), ConsentText.retention(form), form.isMarketingEnabled(),
 					ConsentText.version(ConsentText.of(form)));

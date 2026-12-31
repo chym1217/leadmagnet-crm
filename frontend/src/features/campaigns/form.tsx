@@ -49,7 +49,7 @@ const changedTexts = (texts: FormTexts, original: FormTexts): FormTexts => {
 /** 저장하기 전의 내용을 미리보기에 전달 */
 const toPreview = (draft: FormSettings, original: FormTexts): FrameSettings => ({
   texts: changedTexts(draft.texts, original),
-  fields: draft.fields.map(({ key, label, originalLabel, required }) => ({ key, label: label.trim() || originalLabel, originalLabel, required })),
+  fields: draft.fields.map(({ key, label, originalLabel, kind, required }) => ({ key, label: label.trim() || originalLabel, originalLabel, kind, required })),
   purpose: draft.privacyPurpose,
   retention: RETENTIONS.find(({ value }) => value === draft.retentionMonths)?.label ?? "",
   marketing: draft.marketingEnabled,

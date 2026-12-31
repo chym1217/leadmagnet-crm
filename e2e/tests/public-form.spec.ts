@@ -1,5 +1,6 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { createCampaignFrom, createLink, loginAsAdmin, publish } from "./admin";
+import { formOf, openAsVisitor, privacy } from "./visitor";
 
 const FORM = `<!doctype html><html lang="ko"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>TEST_신청</title>
   <style>body{margin:0;min-height:100vh;padding:24px;box-sizing:border-box;background:rgb(237,226,250);font-family:sans-serif}
@@ -9,23 +10,6 @@ const FORM = `<!doctype html><html lang="ko"><head><meta name="viewport" content
   <fieldset><legend>관심 분야</legend><label><input type="checkbox" name="like" value="1" style="display:inline;width:auto;height:auto">기획</label>
   <label><input type="checkbox" name="like" value="2" style="display:inline;width:auto;height:auto">편집</label></fieldset>
   <button type="submit" onclick="document.title='가짜'">가이드 받기</button></form></body></html>`;
-
-/** 관리자와 쿠키를 나누지 않는 방문자. 닫힌 Shadow DOM은 테스트에서도 볼 수 없어 열린 상태로 변경 */
-async function openAsVisitor(browser: Browser, url: string, width = 390) {
-  const context = await browser.newContext({ viewport: { width, height: 844 }, locale: "ko-KR" });
-  const page = await context.newPage();
-  await page.addInitScript(() => {
-    const attach = Element.prototype.attachShadow;
-    Element.prototype.attachShadow = function (options) {
-      return attach.call(this, { ...options, mode: "open" });
-    };
-  });
-  await page.goto(url);
-  return page;
-}
-
-const formOf = (page: Page) => page.frameLocator('iframe[title="신청 폼"]');
-const privacy = (page: Page) => formOf(page).getByRole("checkbox", { name: "개인정보 수집 및 이용 동의 (필수)" });
 
 test("방문자가 링크로 들어와 신청하면 완료 화면이 표시되고 신청자 명단에 저장됨", async ({ page, browser }) => {
   await loginAsAdmin(page);
@@ -45,21 +29,19 @@ test("방문자가 링크로 들어와 신청하면 완료 화면이 표시되�
   });
   const form = formOf(visitor);
   const button = form.locator("button");
-  const alert = form.getByRole("alert");
 
-  // 빠진 항목과 동의를 차례로 안내하고 입력한 내용은 유지
+  // 빠진 항목과 동의를 함께 안내하고 입력한 내용은 유지
   await form.getByLabel("이메일").fill("Visitor@example.com");
   await button.click();
-  await expect(alert).toHaveText("입력한 내용을 확인해 주세요.");
+  await expect(form.getByText("하나 이상 선택해 주세요.")).toBeVisible();
+  await expect(form.getByText("개인정보 수집 및 이용에 동의해 주세요.")).toBeVisible();
   await form.getByLabel("편집").check();
-  await button.click();
-  await expect(alert).toHaveText("개인정보 수집 및 이용에 동의해 주세요.");
   await privacy(visitor).check();
 
-  // 서버가 거절하면 이유를 표시하고 다시 신청할 수 있음
+  // 형식이 틀리면 이유를 표시하고 다시 신청할 수 있음
   await form.getByLabel("연락처").fill("123");
   await button.click();
-  await expect(alert).toContainText("연락처: 연락처 형식이 올바르지 않습니다.");
+  await expect(form.getByText("연락처 형식이 올바르지 않습니다. 예: 010-1234-5678")).toBeVisible();
   await expect(button).toBeEnabled();
   await expect(button).toHaveText("가이드 받기");
   await expect(form.getByLabel("이메일")).toHaveValue("Visitor@example.com");

@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Info, Plus } from "lucide-react";
 import Link from "next/link";
+import { FormAlert } from "@/components/admin/form-error";
 import { PageHeader } from "@/components/admin/page-header";
 import { Notice, Panel } from "@/components/admin/panel";
 import { Button } from "@/components/ui/button";
@@ -87,11 +88,7 @@ export function TemplateDetail({ id }: { id: number }) {
       </PageHeader>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
         <div className="grid min-w-0 grid-cols-1 gap-4">
-          {toggle.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {toggle.error.message}
-            </p>
-          )}
+          <FormAlert>{toggle.error?.message}</FormAlert>
           {!active && (
             <Panel className="flex gap-2.5">
               <Info className="mt-0.5 size-4 flex-none" aria-hidden />

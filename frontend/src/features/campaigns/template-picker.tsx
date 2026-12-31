@@ -9,8 +9,15 @@ import { useTemplates } from "@/features/templates/templates";
 
 const SIZE = 50;
 
+type Props = {
+  value: number | null;
+  /** 고르지 않아 오류를 표시할 때 그 문구의 id */
+  errorId?: string;
+  onChange: (id: number) => void;
+};
+
 /** 사용 중인 HTML 템플릿 고르기 */
-export function TemplatePicker({ value, onChange }: { value: number | null; onChange: (id: number) => void }) {
+export function TemplatePicker({ value, errorId, onChange }: Props) {
   const [q, setQ] = useState("");
   const templates = useTemplates({ q, status: "active", page: 1, size: SIZE });
 
@@ -48,7 +55,14 @@ export function TemplatePicker({ value, onChange }: { value: number | null; onCh
       <div className="mt-4" onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}>
         <SearchBox value={q} placeholder="템플릿이나 파일 이름 검색" onSearch={setQ} className="sm:w-full [&_input]:border-input" />
       </div>
-      <div role="radiogroup" aria-label="HTML 템플릿" className="mt-3 max-h-90 divide-y overflow-y-auto border-y">
+      <div
+        role="radiogroup"
+        aria-label="HTML 템플릿"
+        aria-invalid={!!errorId}
+        aria-describedby={errorId}
+        tabIndex={-1}
+        className="mt-3 max-h-90 divide-y overflow-y-auto border-y outline-none aria-invalid:rounded-xl aria-invalid:border aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+      >
         {items.map((item) => (
           <label
             key={item.id}

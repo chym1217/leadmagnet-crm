@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Info } from "lucide-react";
 import { useEffect, useState } from "react";
+import { FieldError } from "@/components/admin/form-error";
 import { Notice, Panel } from "@/components/admin/panel";
 import { Button } from "@/components/ui/button";
 import { campaignKeys, createLink, type Link, useCampaign, useLinks } from "./campaigns";
@@ -113,11 +114,13 @@ export function CampaignLinks({ id }: { id: number }) {
                     {creating ? "만드는 중" : "링크 만들기"}
                   </Button>
                 )}
-                {copyFailed === value && (
-                  <p role="alert" className="col-span-full text-[13px] text-destructive max-sm:order-2 sm:col-start-2">
-                    복사하지 못했습니다. 주소를 직접 선택해 복사해 주세요.
-                  </p>
-                )}
+                <span role="alert" className="col-span-full max-sm:order-2 empty:hidden sm:col-start-2">
+                  <FieldError className="mt-0">
+                    {copyFailed === value
+                      ? "복사하지 못했습니다. 주소를 직접 선택해 복사해 주세요."
+                      : create.variables === value && create.error?.message}
+                  </FieldError>
+                </span>
                 <span role="status" className="sr-only">
                   {isCopied && `${label} 링크를 복사했습니다.`}
                 </span>
@@ -125,9 +128,6 @@ export function CampaignLinks({ id }: { id: number }) {
             );
           })}
         </ul>
-        <p role="alert" className="mt-3 text-destructive empty:hidden">
-          {create.error?.message}
-        </p>
       </Panel>
     </div>
   );

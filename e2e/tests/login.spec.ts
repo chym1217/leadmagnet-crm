@@ -31,6 +31,11 @@ test("빈 칸으로 로그인하면 항목별로 안내", async ({ page }) => {
   await page.getByRole("button", { name: "로그인" }).click();
   await expect(page.getByText("아이디를 입력해 주세요.")).toBeVisible();
   await expect(page.getByText("비밀번호를 입력해 주세요.")).toBeVisible();
+  await expect(page.locator("#username")).toBeFocused();
+  // 고치기 시작한 칸의 안내만 제거
+  await page.locator("#username").fill("admin");
+  await expect(page.getByText("아이디를 입력해 주세요.")).toBeHidden();
+  await expect(page.getByText("비밀번호를 입력해 주세요.")).toBeVisible();
 });
 
 test("도메인 첫 화면에는 관리자 주소를 표시하지 않음", async ({ page }) => {

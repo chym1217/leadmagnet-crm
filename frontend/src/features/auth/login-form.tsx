@@ -4,10 +4,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { FieldError, FormAlert, fieldErrorsOf, formMessageOf, useFieldErrors } from "@/components/admin/form-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ApiError } from "@/lib/api";
 import { login, meQueryKey, useMe } from "./auth";
 
 export function LoginForm() {
@@ -15,7 +15,7 @@ export function LoginForm() {
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const [visible, setVisible] = useState(false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { formRef, errors, show, clear } = useFieldErrors();
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -28,7 +28,7 @@ export function LoginForm() {
     mutationFn: login,
     onSuccess: (user) => queryClient.setQueryData(meQueryKey, user),
     onError: (error) => {
-      if (error instanceof ApiError) setErrors(error.fieldErrors);
+      show(fieldErrorsOf(error));
       if (passwordRef.current) passwordRef.current.value = "";
       passwordRef.current?.focus();
     },
@@ -38,28 +38,27 @@ export function LoginForm() {
     event.preventDefault();
     const username = usernameRef.current?.value.trim() ?? "";
     const password = passwordRef.current?.value ?? "";
-    const next: Record<string, string> = {};
-    if (!username) next.username = "아이디를 입력해 주세요.";
-    if (!password) next.password = "비밀번호를 입력해 주세요.";
-    setErrors(next);
     mutation.reset();
-    if (next.username) usernameRef.current?.focus();
-    else if (next.password) passwordRef.current?.focus();
-    else mutation.mutate({ username, password });
+    const invalid = show({
+      username: !username && "아이디를 입력해 주세요.",
+      password: !password && "비밀번호를 입력해 주세요.",
+    });
+    if (!invalid) mutation.mutate({ username, password });
   }
 
   const pending = mutation.isPending || mutation.isSuccess;
-  const message = mutation.error && Object.keys(errors).length === 0 ? mutation.error.message : "";
 
   return (
-    <form onSubmit={submit} noValidate className="w-full max-w-101 px-8 py-10 min-[1600px]:max-w-120">
+    <form ref={formRef} onSubmit={submit} noValidate className="w-full max-w-101 px-8 py-10 min-[1600px]:max-w-120">
       <h1 className="mb-7 text-3xl font-bold tracking-tight">로그인</h1>
+      <FormAlert className="mb-5">{formMessageOf(mutation.error)}</FormAlert>
       <div className="grid gap-4.5">
         <div className="grid gap-2">
           <Label htmlFor="username">아이디</Label>
           <Input
             id="username"
             ref={usernameRef}
+            onChange={() => clear((key) => key === "username")}
             autoComplete="username"
             autoCapitalize="none"
             maxLength={50}
@@ -67,7 +66,9 @@ export function LoginForm() {
             aria-invalid={!!errors.username}
             aria-describedby="username-error"
           />
-          <FieldError id="username-error" message={errors.username} />
+          <FieldError id="username-error" className="mt-0">
+            {errors.username}
+          </FieldError>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="password">비밀번호</Label>
@@ -75,6 +76,7 @@ export function LoginForm() {
             <Input
               id="password"
               ref={passwordRef}
+              onChange={() => clear((key) => key === "password")}
               type={visible ? "text" : "password"}
               autoComplete="current-password"
               maxLength={100}
@@ -91,23 +93,14 @@ export function LoginForm() {
               {visible ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
             </button>
           </div>
-          <FieldError id="password-error" message={errors.password} />
+          <FieldError id="password-error" className="mt-0">
+            {errors.password}
+          </FieldError>
         </div>
       </div>
-      <p role="alert" className="mt-4 text-sm text-destructive empty:hidden">
-        {message}
-      </p>
       <Button type="submit" size="lg" disabled={pending} className="mt-6 w-full">
         {pending ? "로그인하는 중" : "로그인"}
       </Button>
     </form>
-  );
-}
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  return (
-    <p id={id} className="text-sm text-destructive empty:hidden">
-      {message}
-    </p>
   );
 }

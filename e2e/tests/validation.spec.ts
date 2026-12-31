@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createCampaignFrom, createLink, loginAsAdmin, publish } from "./admin";
 import { formOf, openAsVisitor, privacy } from "./visitor";
 
@@ -10,7 +10,7 @@ const FORM = `<!doctype html><html lang="ko"><head><meta name="viewport" content
   <body><main><form>
   <label class="f">이메일<input name="email" type="email" required></label>
   <label class="f">연락처<input name="phone" type="tel"></label>
-  <label class="f">이름<input name="name" required></label>
+  <label class="f">이름<input name="name" required style="border:2px solid rgb(0, 0, 255)!important"></label>
   <label class="f">직업<select name="job"><option value="">선택</option><option>학생</option></select></label>
   <fieldset class="f"><legend>요일</legend><label><input type="radio" name="day" value="화" required>화</label><label><input type="radio" name="day" value="목" required>목</label></fieldset>
   <fieldset class="f"><legend>관심</legend><label><input type="checkbox" name="like" value="1">기획</label><label><input type="checkbox" name="like" value="2">편집</label></fieldset>
@@ -63,7 +63,12 @@ test("틀린 칸은 모두 칸 바로 아래에 이유를 표시하고, 고친 �
   expect(text!.y - (input!.y + input!.height)).toBeLessThan(12);
   expect(await visitor.frames()[1].evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  // 고친 칸의 이유만 제거
+  // 틀린 칸의 테두리만 빨간색으로 표시
+  for (const label of ["이메일", "이름", "직업"]) await expect(form.getByLabel(label)).toHaveCSS("border-top-color", "rgb(209, 26, 26)");
+  await expect(form.getByLabel("회사")).not.toHaveCSS("border-top-color", "rgb(209, 26, 26)");
+  if (process.env.SHOT) await visitor.screenshot({ path: process.env.SHOT + "err-form-fields.png" });
+
+  // 고친 칸의 이유와 테두리만 제거하고, 등록한 HTML의 테두리로 되돌림
   await form.getByLabel("이메일").fill("a@b");
   await expect(reason(visitor, "입력해 주세요.")).toHaveCount(1);
   await form.getByLabel("편집").check();
@@ -74,6 +79,7 @@ test("틀린 칸은 모두 칸 바로 아래에 이유를 표시하고, 고친 �
   // 형식과 길이
   await form.getByLabel("연락처").fill("123");
   await form.getByLabel("이름").fill("가".repeat(101));
+  await expect(form.getByLabel("이름")).toHaveCSS("border-top-color", "rgb(0, 0, 255)");
   await form.getByLabel("직업").selectOption("학생");
   await form.getByLabel("화", { exact: true }).check();
   await form.getByLabel("회사").fill("가".repeat(5001));
@@ -124,14 +130,15 @@ test("틀린 칸은 모두 칸 바로 아래에 이유를 표시하고, 고친 �
 
 test("서버가 거절한 값도 칸 아래에 표시하고, 인터넷이 끊기면 바로 안내한 뒤 다시 신청할 수 있음", async ({ page, browser }) => {
   await loginAsAdmin(page);
-  const html = `<form><label>이메일<input name="email" type="email" required></label><label style="display:none">코드<input name="code"></label><button>신청</button></form>`;
+  const html = `<form><div id="card"><h1>제목</h1><p>설명</p><div><label for="email">이메일</label><input id="email" name="email" type="email" required></div><label style="display:none">코드<input name="code"></label></div><button>신청</button></form>`;
   await createCampaignFrom(page, `TEST_연결 ${Date.now()}`, html);
 
   // 관리자 화면
   await page.getByLabel("수집 목적").fill("새 목적");
   await page.context().setOffline(true);
   await page.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(page.getByText("서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.")).toBeVisible();
+  await expect(page.getByText("서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.")).toBeInViewport({ ratio: 1 });
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "err-admin-top.png" });
   await expect(page.getByLabel("수집 목적")).toHaveValue("새 목적");
   await page.context().setOffline(false);
   await page.getByRole("button", { name: "저장", exact: true }).click();
@@ -146,9 +153,21 @@ test("서버가 거절한 값도 칸 아래에 표시하고, 인터넷이 끊기
   await privacy(visitor).check();
   await visitor.context().setOffline(true);
   await button.click();
-  await expect(form.getByRole("alert")).toHaveText("서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+  const alert = form.getByRole("alert");
+  await expect(alert).toHaveText("서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+  // 제목과 설명 아래, 첫 번째 칸의 이름 위에 표시
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  const top = async (target: Locator) => (await target.boundingBox())!.y;
+  expect(await top(alert)).toBeGreaterThan(await top(form.getByText("설명")));
+  expect(await top(alert)).toBeLessThan(await top(form.getByText("이메일", { exact: false }).first()));
+  if (process.env.SHOT) await visitor.screenshot({ path: process.env.SHOT + "err-form-top.png" });
   await expect(button).toBeEnabled();
   await expect(form.getByLabel("이메일")).toHaveValue("offline@example.com");
+  // 제목과 칸이 가로로 나란히 있으면 배치가 깨지지 않도록 맨 위에 표시
+  await form.locator("#card").evaluate((el) => (el.style.display = "flex"));
+  await button.click();
+  await expect.poll(async () => (await top(alert)) < (await top(form.getByText("제목")))).toBe(true);
+  await form.locator("#card").evaluate((el) => (el.style.display = ""));
   await visitor.context().setOffline(false);
 
   await visitor.route("**/submissions", (route) =>
@@ -159,7 +178,7 @@ test("서버가 거절한 값도 칸 아래에 표시하고, 인터넷이 끊기
   );
   await button.click();
   await expect(reason(visitor, "서버의 이유")).toBeVisible();
-  await expect(form.getByRole("alert")).toHaveText("코드: 숨겨진 칸의 이유");
+  await expect(alert).toHaveText("코드: 숨겨진 칸의 이유");
   await expect(form.getByLabel("이메일")).toBeFocused();
   await visitor.unroute("**/submissions");
   await form.getByLabel("이메일").fill("online@example.com");

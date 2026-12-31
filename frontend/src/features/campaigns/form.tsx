@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Dialog } from "@/components/admin/dialog";
+import { FieldError, FormAlert, fieldErrorsOf, formMessageOf, useFieldErrors } from "@/components/admin/form-error";
 import { Notice, Panel } from "@/components/admin/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,6 @@ import { Completion } from "@/features/public-form/completion";
 import type { FormTexts, FrameSettings } from "@/features/public-form/isolated-frame";
 import { PreviewPanel } from "@/features/templates/html-preview";
 import { formPreviewUrl, templateKeys } from "@/features/templates/templates";
-import { ApiError } from "@/lib/api";
 import { useUnsavedWarning } from "@/lib/use-unsaved-warning";
 import {
   type CampaignForm,
@@ -91,11 +91,16 @@ export function CampaignFormTab({ id }: { id: number }) {
   return <Editor key={form.data.templateId} id={id} form={form.data} />;
 }
 
+/** 서버가 알려 준 항목 이름(fields[0].label)의 값 */
+const valueAt = (settings: FormSettings, key: string) =>
+  key.split(/[.[\]]+/).reduce<unknown>((value, name) => (value as Record<string, unknown> | null)?.[name], settings);
+
 function Editor({ id, form }: { id: number; form: CampaignForm }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(() => toDraft(form));
   const [dialog, setDialog] = useState<"publish" | "template" | null>(null);
-  const [message, setMessage] = useState("");
+  /** 다른 창에서 상태를 바꾸면 지난 안내가 맞지 않으므로 그때의 상태와 함께 저장 */
+  const [message, setMessage] = useState<{ text: string; status: FormStatus } | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(form));
   const hasContact = draft.fields.some((field) => field.required && (field.kind === "EMAIL" || field.kind === "PHONE"));
   useUnsavedWarning(dirty);
@@ -111,37 +116,43 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
     onSuccess: (updated) => {
       applied(updated);
       setDraft(toDraft(updated));
-      setMessage("저장했습니다.");
+      setMessage({ text: "저장했습니다.", status: updated.status });
     },
+    onError: (error) => show(fieldErrorsOf(error)),
   });
   const status = useMutation({
     mutationFn: (next: FormStatus) => changeStatus(id, next),
     onSuccess: (updated) => {
       applied(updated);
-      setMessage(updated.status === "OPEN" ? "신청을 받기 시작했습니다." : "신청 받기를 중지했습니다.");
+      setMessage({ text: updated.status === "OPEN" ? "신청을 받기 시작했습니다." : "신청 받기를 중지했습니다.", status: updated.status });
     },
     onSettled: () => setDialog(null),
   });
-  const fieldErrors = save.error instanceof ApiError ? save.error.fieldErrors : {};
   const pending = save.isPending || status.isPending;
+  const { formRef, errors: fieldErrors, show, clear } = useFieldErrors(pending);
 
   function change(changes: Partial<FormSettings>) {
-    setMessage("");
+    const next = { ...draft, ...changes };
+    setMessage(null);
+    save.reset();
     status.reset();
-    setDraft((previous) => ({ ...previous, ...changes }));
+    setDraft(next);
+    clear((key) => valueAt(draft, key) !== valueAt(next, key));
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    setMessage("");
+    setMessage(null);
     status.reset();
+    show({});
     save.mutate({ ...draft, texts: changedTexts(draft.texts, form.originalTexts) });
   }
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
-      <form onSubmit={submit} noValidate className="min-w-0">
+      <form ref={formRef} onSubmit={submit} noValidate className="min-w-0">
         <fieldset disabled={pending} className="grid min-w-0 grid-cols-1 gap-4">
+          <FormAlert>{formMessageOf(save.error ?? status.error)}</FormAlert>
           <Panel className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-base font-bold wrap-anywhere">{form.templateName}</h2>
@@ -179,9 +190,7 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
               onChange={(fields) => change({ fields })}
             />
             {!hasContact && (
-              <p role="alert" className="mt-3 text-destructive">
-                이메일이나 연락처 중 하나를 필수로 선택해야 신청을 받을 수 있습니다.
-              </p>
+              <FieldError className="mt-3">이메일이나 연락처 중 하나를 필수로 선택해야 신청을 받을 수 있습니다.</FieldError>
             )}
           </Panel>
           <Panel>
@@ -256,23 +265,17 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
             />
           </Panel>
           <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-input bg-card p-3 shadow-lg sm:pl-5">
-            <p role="status" className="min-w-0 flex-1 basis-40 font-medium">
-              {save.isError ? (
-                <span className="text-destructive">{save.error.message}</span>
-              ) : status.isError ? (
-                <span className="text-destructive">{status.error.message}</span>
-              ) : dirty ? (
+            <p role="status" className="min-w-0 flex-1 font-medium max-sm:basis-full">
+              {dirty ? (
                 form.status === "OPEN" ? "저장하지 않은 내용이 있습니다." : "저장한 뒤 공개할 수 있습니다."
-              ) : (
-                message ? (
-                <span className="text-success">{message}</span>
+              ) : message?.status === form.status ? (
+                <span className="text-success">{message.text}</span>
               ) : (
                 <span className="text-muted-foreground">{STATUS_TEXT[form.status]}</span>
-              )
               )}
             </p>
             {form.status === "OPEN" ? (
-              <Button type="button" variant="secondary" onClick={() => status.mutate("CLOSED")}>
+              <Button type="button" variant="secondary" className="max-sm:flex-1" onClick={() => status.mutate("CLOSED")}>
                 신청 받기 중지
               </Button>
             ) : (
@@ -280,12 +283,13 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
                 type="button"
                 variant={dirty ? "secondary" : "default"}
                 disabled={dirty || !hasContact}
+                className="max-sm:flex-1"
                 onClick={() => (form.published ? status.mutate("OPEN") : setDialog("publish"))}
               >
                 {form.published ? "다시 공개" : "공개하기"}
               </Button>
             )}
-            <Button type="submit" variant={dirty ? "default" : "secondary"} disabled={!dirty} className="px-6">
+            <Button type="submit" variant={dirty ? "default" : "secondary"} disabled={!dirty} className="px-6 max-sm:flex-1">
               {save.isPending ? "저장하는 중" : "저장"}
             </Button>
           </div>
@@ -333,13 +337,11 @@ function TemplateDialog({ id, current, onChanged, onClose }: TemplateDialogProps
 
   return (
     <Dialog title="템플릿 변경" onClose={onClose} className="max-w-140">
+      <FormAlert className="mt-3">{swap.error?.message}</FormAlert>
       <p className="mt-1 text-muted-foreground">
         입력칸 설정은 새 템플릿에 맞춰 다시 만들어집니다. 바꾼 문구, 개인정보 안내, 완료 화면 설정은 그대로 유지됩니다.
       </p>
       <TemplatePicker value={selected} onChange={setSelected} />
-      <p role="alert" className="mt-3 text-destructive empty:hidden">
-        {swap.error?.message}
-      </p>
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>
           취소
@@ -376,9 +378,13 @@ function TextField({ id, label, rows, hint, error, onChange, value, maxLength, .
     <div>
       <Label htmlFor={id}>{label}</Label>
       {rows ? <Textarea {...shared} rows={rows} /> : <Input {...shared} autoComplete="off" {...props} />}
-      <p id={`${id}-note`} className={`mt-1.5 text-[13px] empty:hidden ${error ? "text-destructive" : "text-muted-foreground"}`}>
-        {error ?? hint}
-      </p>
+      {error ? (
+        <FieldError id={`${id}-note`}>{error}</FieldError>
+      ) : (
+        <p id={`${id}-note`} className="mt-1.5 text-[13px] text-muted-foreground empty:hidden">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

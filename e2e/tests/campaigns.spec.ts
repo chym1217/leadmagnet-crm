@@ -62,6 +62,45 @@ test("캠페인을 만들고, 신청 폼을 설정해 공개하고, 채널별 �
   await expect(page.getByText("조건에 맞는 캠페인이 없습니다")).toBeVisible();
 });
 
+test("캠페인 이름과 템플릿을 비우면 칸마다 안내하고, 고친 칸의 안내만 제거함", async ({ page }) => {
+  await createCampaign(page, `TEST_선택할 템플릿 ${Date.now()}`);
+  await page.goto("/admin/campaigns/new");
+  await expect(page.getByRole("radio").first()).toBeVisible();
+  await page.getByRole("button", { name: "만들기", exact: true }).click();
+  const [name, template] = [page.getByText("캠페인 이름을 입력해 주세요."), page.getByText("HTML 템플릿을 선택해 주세요.")];
+  await expect(name).toBeVisible();
+  await expect(template).toBeVisible();
+  await expect(page.locator("#campaign-name")).toBeFocused();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "err-create.png" });
+  await page.locator("#campaign-name").fill("TEST_이름");
+  await expect(name).toBeHidden();
+  await expect(template).toBeVisible();
+  await page.getByRole("radio").first().check();
+  await expect(template).toBeHidden();
+});
+
+test("설정을 저장하지 못하면 휴대폰에서도 첫 번째 틀린 칸으로 이동하고, 고친 칸의 이유만 제거함", async ({ page }) => {
+  await createCampaign(page, `TEST_틀린 칸 이동 ${Date.now()}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const label = page.getByLabel("1번째 입력칸의 표시 이름");
+  await label.fill("");
+  await page.getByLabel("자료 링크 (선택)").fill("example.com");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(label).toBeFocused();
+  await expect(label).toBeInViewport({ ratio: 1 });
+  // 아래 막대의 두 버튼은 한 줄에 표시
+  const [open, save] = [await page.getByRole("button", { name: "공개하기" }).boundingBox(), await page.getByRole("button", { name: "저장", exact: true }).boundingBox()];
+  expect(open!.y).toBe(save!.y);
+  const reasons = page.locator('[id$="-error"], [id$="-note"]').and(page.locator(".text-destructive"));
+  await expect(reasons).toHaveCount(2);
+  await expect(reasons.first()).toBeInViewport({ ratio: 1 });
+  const [input, text] = [await label.boundingBox(), await reasons.first().boundingBox()];
+  expect(text!.y - (input!.y + input!.height)).toBeLessThan(12);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "err-settings-m.png" });
+  await label.fill("이메일");
+  await expect(reasons).toHaveText(["자료 링크는 https://로 시작하는 주소로 입력해 주세요."]);
+});
+
 test("잘못된 설정은 이유를 표시하고, 입력한 내용을 유지함", async ({ page }) => {
   await createCampaign(page, `TEST_잘못된 설정 ${Date.now()}`);
 

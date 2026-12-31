@@ -50,28 +50,18 @@ export function PublicForm({ code }: { code: string }) {
       </main>
     );
   }
+  // 작성하는 동안 중지되거나 삭제된 경우. 고쳐서 다시 신청할 수 없으므로 폼 대신 안내
+  if (submit.error instanceof ApiError && submit.error.code === "FORM_NOT_AVAILABLE") return <Closed focus />;
   if (info.isError && !info.data) {
     // 한글이나 특수문자가 섞인 주소는 서버가 400으로 거절
-    const closed = info.error instanceof ApiError && [400, 404].includes(info.error.status);
+    if (info.error instanceof ApiError && [400, 404].includes(info.error.status)) return <Closed />;
     return (
       <main className="grid min-h-dvh place-content-center justify-items-center bg-card px-6 text-center">
-        <h1 className="text-2xl font-bold tracking-tight">{closed ? "지금은 신청할 수 없습니다" : "신청 폼을 불러오지 못했습니다"}</h1>
-        <p className="mt-2 text-muted-foreground">
-          {closed ? (
-            <>
-              신청이 마감되었거나 링크가 올바르지 않습니다.
-              <br />
-              안내받은 링크를 다시 확인해 주세요.
-            </>
-          ) : (
-            info.error.message
-          )}
-        </p>
-        {!closed && (
-          <Button className="mt-6" disabled={info.isFetching} onClick={() => info.refetch()}>
-            다시 시도
-          </Button>
-        )}
+        <h1 className="text-2xl font-bold tracking-tight">신청 폼을 불러오지 못했습니다</h1>
+        <p className="mt-2 text-muted-foreground">{info.error.message}</p>
+        <Button className="mt-6" disabled={info.isFetching} onClick={() => info.refetch()}>
+          다시 시도
+        </Button>
       </main>
     );
   }
@@ -91,3 +81,21 @@ export function PublicForm({ code }: { code: string }) {
     </main>
   );
 }
+
+/** @param focus 신청 폼에서 바뀐 화면을 화면 낭독기가 읽도록 제목으로 초점 이동 */
+function Closed({ focus }: { focus?: boolean }) {
+  return (
+    <main className="grid min-h-dvh place-content-center justify-items-center bg-card px-6 text-center">
+      <h1 ref={focus ? focusOnMount : undefined} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">
+        지금은 신청할 수 없습니다
+      </h1>
+      <p className="mt-2 text-muted-foreground">
+        신청이 마감되었거나 링크가 올바르지 않습니다.
+        <br />
+        안내받은 링크를 다시 확인해 주세요.
+      </p>
+    </main>
+  );
+}
+
+const focusOnMount = (heading: HTMLHeadingElement | null) => heading?.focus();

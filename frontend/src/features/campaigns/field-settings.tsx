@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/admin/form-error";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { inputTypeLabel } from "@/features/templates/templates";
@@ -52,9 +53,10 @@ export function FieldSettings({ fields, kindLocked, errors, onChange }: Props) {
                 onChange={(event) => change(i, { label: event.target.value })}
                 aria-label={`${i + 1}번째 입력칸의 표시 이름`}
                 aria-invalid={!!error}
+                aria-describedby={`field-${i}-error`}
                 maxLength={50}
                 autoComplete="off"
-                className="max-sm:col-span-2 sm:h-9"
+                className="max-sm:-order-2 max-sm:col-span-2 sm:h-9"
               />
               <div className="text-[13px] leading-snug max-sm:col-span-2 max-sm:px-1">
                 <p>{type}</p>
@@ -83,7 +85,9 @@ export function FieldSettings({ fields, kindLocked, errors, onChange }: Props) {
                 />
                 필수
               </label>
-              {error && <p className="col-span-full text-[13px] text-destructive">{error}</p>}
+              <FieldError id={`field-${i}-error`} className="col-span-full mt-0 max-sm:-order-1">
+                {error}
+              </FieldError>
             </li>
           );
         })}

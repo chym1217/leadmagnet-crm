@@ -130,7 +130,9 @@ test("작성하는 동안 동의 문구가 바뀌면 새 문구로 다시 동의
   await expect(page.getByText("저장했습니다.")).toBeVisible();
 
   await formOf(visitor).locator("button").click();
-  await expect(formOf(visitor).getByRole("alert")).toHaveText("개인정보 안내가 바뀌었습니다. 다시 확인하고 동의해 주세요.");
+  // 다시 동의할 칸 아래에 표시하고 그 칸으로 이동
+  await expect(formOf(visitor).getByText("개인정보 안내가 바뀌었습니다. 다시 확인하고 동의해 주세요.")).toBeInViewport();
+  await expect(privacy(visitor)).toBeFocused();
   await expect(privacy(visitor)).not.toBeChecked();
   await expect(formOf(visitor).getByLabel("이메일")).toHaveValue("changed@example.com");
   await formOf(visitor).getByText("자세히 보기").click();
@@ -139,8 +141,15 @@ test("작성하는 동안 동의 문구가 바뀌면 새 문구로 다시 동의
   await formOf(visitor).locator("button").click();
   await expect(visitor.getByRole("heading", { name: "신청이 완료되었습니다" })).toBeVisible();
 
+  // 작성하는 동안 중지되면 폼 대신 마감 안내
+  await visitor.goto(url);
+  await formOf(visitor).getByLabel("이메일").fill("late@example.com");
+  await privacy(visitor).check();
   await page.getByRole("button", { name: "신청 받기 중지" }).click();
   await expect(page.getByText("신청 받기를 중지했습니다.")).toBeVisible();
+  await formOf(visitor).locator("button").click();
+  await expect(visitor.getByRole("heading", { name: "지금은 신청할 수 없습니다" })).toBeFocused();
+  await expect(visitor.locator("iframe")).toHaveCount(0);
   await visitor.goto(url);
   await expect(visitor.getByRole("heading", { name: "지금은 신청할 수 없습니다" })).toBeVisible();
   await visitor.goto("/f/AAAAAAAAAA");

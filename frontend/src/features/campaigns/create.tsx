@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { FieldError, FormAlert, fieldErrorsOf, formMessageOf, useFieldErrors } from "@/components/admin/form-error";
 import { PageHeader } from "@/components/admin/page-header";
 import { Panel } from "@/components/admin/panel";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ export function CampaignCreate({ initialTemplateId }: { initialTemplateId: numbe
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [templateId, setTemplateId] = useState(initialTemplateId);
-  const [errors, setErrors] = useState<{ name?: string; template?: string }>({});
+  const { formRef, errors, show, clear } = useFieldErrors();
   const create = useMutation({
     mutationFn: createCampaign,
     onSuccess: (campaign) => {
@@ -29,24 +30,26 @@ export function CampaignCreate({ initialTemplateId }: { initialTemplateId: numbe
       queryClient.setQueryData(campaignKeys.detail(campaign.id), campaign);
       router.push(`/admin/campaigns/${campaign.id}/form`);
     },
+    onError: (error) => show(fieldErrorsOf(error)),
   });
   const pending = create.isPending || create.isSuccess;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const next = {
-      name: name.trim() ? undefined : "캠페인 이름을 입력해 주세요.",
-      template: templateId ? undefined : "HTML 템플릿을 선택해 주세요.",
-    };
-    setErrors(next);
-    if (!next.name && !next.template) create.mutate({ name: name.trim(), templateId });
+    create.reset();
+    const invalid = show({
+      name: !name.trim() && "캠페인 이름을 입력해 주세요.",
+      templateId: !templateId && "HTML 템플릿을 선택해 주세요.",
+    });
+    if (!invalid) create.mutate({ name: name.trim(), templateId });
   }
 
   return (
     <>
       <PageHeader title="캠페인 만들기" back={{ href: "/admin/campaigns", label: "캠페인" }} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
-        <form onSubmit={submit} noValidate className="grid min-w-0 grid-cols-1 gap-4">
+        <form ref={formRef} onSubmit={submit} noValidate className="grid min-w-0 grid-cols-1 gap-4">
+          <FormAlert>{formMessageOf(create.error)}</FormAlert>
           <Panel>
             <Label htmlFor="campaign-name" className="text-base font-bold">
               캠페인 이름
@@ -54,7 +57,10 @@ export function CampaignCreate({ initialTemplateId }: { initialTemplateId: numbe
             <Input
               id="campaign-name"
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value);
+                clear((key) => key === "name");
+              }}
               placeholder="예: 3월 릴스 가이드"
               maxLength={50}
               autoComplete="off"
@@ -62,22 +68,22 @@ export function CampaignCreate({ initialTemplateId }: { initialTemplateId: numbe
               aria-invalid={!!errors.name}
               aria-describedby="campaign-name-error"
             />
-            <p id="campaign-name-error" role="alert" className="mt-2 text-destructive empty:hidden">
-              {errors.name}
-            </p>
+            <FieldError id="campaign-name-error">{errors.name}</FieldError>
           </Panel>
           <Panel>
             <h2 className="text-base font-bold">HTML 템플릿</h2>
             <p className="mt-0.5 text-[13px] text-muted-foreground">신청 폼을 공개하기 전까지 다른 템플릿으로 변경할 수 있습니다.</p>
-            <TemplatePicker value={templateId} onChange={setTemplateId} />
-            <p role="alert" className="mt-2 text-destructive empty:hidden">
-              {errors.template}
-            </p>
+            <TemplatePicker
+              value={templateId}
+              errorId={errors.templateId && "template-error"}
+              onChange={(id) => {
+                setTemplateId(id);
+                clear((key) => key === "templateId");
+              }}
+            />
+            <FieldError id="template-error">{errors.templateId}</FieldError>
           </Panel>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <p role="alert" className="mr-auto text-destructive empty:hidden">
-              {create.error?.message}
-            </p>
             <Button asChild variant="secondary" className="bg-card">
               <Link href="/admin/campaigns">취소</Link>
             </Button>

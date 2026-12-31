@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { FieldError, FormAlert, fieldErrorsOf, formMessageOf, useFieldErrors } from "@/components/admin/form-error";
 import { PageHeader } from "@/components/admin/page-header";
 import { Notice, Panel } from "@/components/admin/panel";
 import { Button } from "@/components/ui/button";
@@ -96,7 +97,7 @@ export function CampaignLayout({ id, children }: { id: number; children: React.R
 function NameForm({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(campaign.name);
-  const [error, setError] = useState("");
+  const { formRef, errors, show, clear } = useFieldErrors();
   const rename = useMutation({
     mutationFn: (value: string) => renameCampaign(campaign.id, value),
     onSuccess: (updated) => {
@@ -104,24 +105,30 @@ function NameForm({ campaign, onClose }: { campaign: Campaign; onClose: () => vo
       void queryClient.invalidateQueries({ queryKey: campaignKeys.lists });
       onClose();
     },
+    onError: (error) => show(fieldErrorsOf(error)),
   });
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
-    setError(trimmed ? "" : "캠페인 이름을 입력해 주세요.");
-    if (trimmed) rename.mutate(trimmed);
+    rename.reset();
+    if (!show({ name: !trimmed && "캠페인 이름을 입력해 주세요." })) rename.mutate(trimmed);
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mb-5">
+    <form ref={formRef} onSubmit={submit} noValidate className="mb-5">
+      <FormAlert className="mb-3">{formMessageOf(rename.error)}</FormAlert>
       <div className="flex flex-wrap gap-2">
         <Input
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            clear((key) => key === "name");
+          }}
           onKeyDown={(event) => event.key === "Escape" && onClose()}
           aria-label="캠페인 이름"
-          aria-invalid={!!error}
+          aria-invalid={!!errors.name}
+          aria-describedby="rename-error"
           maxLength={50}
           autoComplete="off"
           autoFocus
@@ -134,9 +141,7 @@ function NameForm({ campaign, onClose }: { campaign: Campaign; onClose: () => vo
           취소
         </Button>
       </div>
-      <p role="alert" className="mt-2 text-destructive empty:hidden">
-        {error || rename.error?.message}
-      </p>
+      <FieldError id="rename-error">{errors.name}</FieldError>
     </form>
   );
 }

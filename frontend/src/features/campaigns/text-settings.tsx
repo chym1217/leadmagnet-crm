@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/admin/form-error";
 import { Panel } from "@/components/admin/panel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,9 +57,7 @@ export function TextSettings({ texts, original, published, errors, onChange }: P
                   ) : (
                     <Textarea {...props} rows={rows} className="mt-2" />
                   )}
-                  <p id={`text-${key}-error`} className="mt-1.5 text-[13px] text-destructive empty:hidden">
-                    {error}
-                  </p>
+                  <FieldError id={`text-${key}-error`}>{error}</FieldError>
                 </div>
               );
             })}

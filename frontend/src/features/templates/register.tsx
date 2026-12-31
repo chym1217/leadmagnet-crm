@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Info, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type DragEvent, type FormEvent, Fragment, useState } from "react";
+import { FieldError, FormAlert, fieldErrorsOf, formMessageOf, useFieldErrors } from "@/components/admin/form-error";
 import { PageHeader } from "@/components/admin/page-header";
 import { Panel } from "@/components/admin/panel";
 import { Button } from "@/components/ui/button";
@@ -47,10 +48,10 @@ export function TemplateRegister() {
               <li>색, 이미지, 배치, 입력칸은 등록한 뒤 변경할 수 없습니다.</li>
               <li>제목, 설명, 버튼 문구는 캠페인에서 수정할 수 있습니다.</li>
             </ul>
-            <FileInput file={file} onChoose={choose} />
-            <p role="alert" className="mt-3 text-sm text-destructive empty:hidden">
-              {fileError || analysis.error?.message}
-            </p>
+            <FileInput file={file} invalid={!!fileError || analysis.isError} onChoose={choose} />
+            <div role="alert">
+              <FieldError id="html-file-error">{fileError || analysis.error?.message}</FieldError>
+            </div>
             {analysis.isPending && <p className="mt-3 text-sm text-muted-foreground">파일을 확인하는 중입니다.</p>}
             {file && analysis.data && <Result key={analysis.submittedAt} file={file} analysis={analysis.data} />}
           </Panel>
@@ -136,7 +137,9 @@ function PromptPanel() {
   );
 }
 
-function FileInput({ file, onChoose }: { file: File | null; onChoose: (file: File) => void }) {
+type FileInputProps = { file: File | null; invalid: boolean; onChoose: (file: File) => void };
+
+function FileInput({ file, invalid, onChoose }: FileInputProps) {
   const [over, setOver] = useState(false);
 
   function drop(event: DragEvent) {
@@ -159,6 +162,8 @@ function FileInput({ file, onChoose }: { file: File | null; onChoose: (file: Fil
         id="html-file"
         type="file"
         accept=".html"
+        aria-invalid={invalid}
+        aria-describedby="html-file-error"
         className="peer sr-only"
         onChange={(event) => {
           const chosen = event.target.files?.[0];
@@ -169,7 +174,7 @@ function FileInput({ file, onChoose }: { file: File | null; onChoose: (file: Fil
       />
       <label
         htmlFor="html-file"
-        className={`mt-3.5 flex cursor-pointer items-center rounded-2xl border-2 border-dashed border-muted-foreground bg-muted px-4 text-muted-foreground transition-colors peer-focus-visible:border-ring peer-focus-visible:ring-1 peer-focus-visible:ring-ring hover:border-foreground hover:bg-accent ${over ? "border-foreground bg-accent" : ""} ${file ? "justify-between gap-3 py-3" : "flex-col py-9"}`}
+        className={`mt-3.5 flex cursor-pointer items-center rounded-2xl border-2 border-dashed border-muted-foreground bg-muted peer-aria-invalid:border-destructive px-4 text-muted-foreground transition-colors peer-focus-visible:border-ring peer-focus-visible:ring-1 peer-focus-visible:ring-ring hover:border-foreground hover:bg-accent ${over ? "border-foreground bg-accent" : ""} ${file ? "justify-between gap-3 py-3" : "flex-col py-9"}`}
       >
         {file ? (
           <>
@@ -195,7 +200,7 @@ function Result({ file, analysis }: { file: File; analysis: Analysis }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [name, setName] = useState(analysis.suggestedName);
-  const [nameError, setNameError] = useState("");
+  const { formRef, errors, show, clear } = useFieldErrors();
   const texts = editableTexts(analysis.texts).map((text) => text.label);
   const register = useMutation({
     mutationFn: registerTemplate,
@@ -204,18 +209,20 @@ function Result({ file, analysis }: { file: File; analysis: Analysis }) {
       queryClient.setQueryData(templateKeys.detail(template.id), template);
       router.push(`/admin/templates/${template.id}`);
     },
+    onError: (error) => show(fieldErrorsOf(error)),
   });
   const pending = register.isPending || register.isSuccess;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
-    setNameError(trimmed ? "" : "템플릿 이름을 입력해 주세요.");
-    if (trimmed) register.mutate({ file, name: trimmed });
+    register.reset();
+    if (!show({ name: !trimmed && "템플릿 이름을 입력해 주세요." })) register.mutate({ file, name: trimmed });
   }
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form ref={formRef} onSubmit={submit} noValidate>
+      <FormAlert className="mt-3.5">{formMessageOf(register.error)}</FormAlert>
       <ul className="mt-3.5 mb-4 grid gap-1.5">
         <ResultLine>입력칸 {analysis.fields.length}개를 찾았습니다. 항목과 입력 형태가 맞는지 확인해 주세요.</ResultLine>
         <li className="mb-1.5">
@@ -236,16 +243,17 @@ function Result({ file, analysis }: { file: File; analysis: Analysis }) {
       <Input
         id="template-name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value);
+          clear((key) => key === "name");
+        }}
         maxLength={100}
         autoComplete="off"
         className="mt-2"
-        aria-invalid={!!nameError}
+        aria-invalid={!!errors.name}
         aria-describedby="template-name-error"
       />
-      <p id="template-name-error" role="alert" className="mt-2 text-sm text-destructive empty:hidden">
-        {nameError || register.error?.message}
-      </p>
+      <FieldError id="template-name-error">{errors.name}</FieldError>
       <Button type="submit" disabled={pending} className="mt-4 px-6">
         {pending ? "등록하는 중" : "등록"}
       </Button>

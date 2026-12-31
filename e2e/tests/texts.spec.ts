@@ -80,8 +80,8 @@ test("문구에 태그를 넣어도 실행되지 않고 글자로 표시됨", as
   await context.close();
 });
 
-test("문구 표시가 없는 HTML은 바꿀 수 없는 이유를 안내", async ({ page }) => {
+test("문구 표시가 없는 HTML은 수정할 수 없는 이유를 안내", async ({ page }) => {
   await createCampaignFrom(page, `TEST_문구 없음 ${Date.now()}`, '<form><input name="email" type="email" required><button>받기</button></form>');
-  await expect(page.getByText("이 HTML에는 바꿀 수 있는 문구가 없습니다.")).toBeVisible();
+  await expect(page.getByText("이 HTML에는 수정할 수 있는 문구가 없습니다.")).toBeVisible();
   await expect(page.getByLabel("버튼 문구", { exact: true })).toHaveCount(0);
 });

@@ -39,12 +39,12 @@ export function TemplateRegister() {
     <>
       <PageHeader title="HTML 등록" back={{ href: "/admin/templates", label: "HTML 템플릿" }} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
-        <div className="grid min-w-0 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
           <Panel>
             <h2 className="text-base font-bold">HTML 파일 올리기</h2>
             <ul className="mt-2 list-disc space-y-0.5 pl-5 text-muted-foreground">
               <li>이메일이나 연락처 중 하나는 있어야 신청을 받을 수 있습니다.</li>
-              <li>색, 이미지, 배치, 입력칸은 등록한 뒤 바꿀 수 없습니다.</li>
+              <li>색, 이미지, 배치, 입력칸은 등록한 뒤 변경할 수 없습니다.</li>
               <li>제목, 설명, 버튼 문구는 캠페인에서 수정할 수 있습니다.</li>
             </ul>
             <FileInput file={file} onChoose={choose} />
@@ -222,9 +222,9 @@ function Result({ file, analysis }: { file: File; analysis: Analysis }) {
           <FieldList fields={analysis.fields} />
         </li>
         {texts.length > 0 ? (
-          <ResultLine>캠페인마다 바꿀 수 있는 문구를 찾았습니다: {texts.join(", ")}</ResultLine>
+          <ResultLine>캠페인마다 수정할 수 있는 문구를 찾았습니다: {texts.join(", ")}</ResultLine>
         ) : (
-          <ResultLine warn>바꿀 수 있는 문구가 없어 모든 캠페인에 같은 문구가 표시됩니다.</ResultLine>
+          <ResultLine warn>수정할 수 있는 문구가 없어 모든 캠페인에 같은 문구가 표시됩니다.</ResultLine>
         )}
         {analysis.warnings.map((warning) => (
           <ResultLine key={warning} warn>

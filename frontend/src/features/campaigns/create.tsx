@@ -46,7 +46,7 @@ export function CampaignCreate({ initialTemplateId }: { initialTemplateId: numbe
     <>
       <PageHeader title="캠페인 만들기" back={{ href: "/admin/campaigns", label: "캠페인" }} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
-        <form onSubmit={submit} noValidate className="grid min-w-0 gap-4">
+        <form onSubmit={submit} noValidate className="grid min-w-0 grid-cols-1 gap-4">
           <Panel>
             <Label htmlFor="campaign-name" className="text-base font-bold">
               캠페인 이름
@@ -68,7 +68,7 @@ export function CampaignCreate({ initialTemplateId }: { initialTemplateId: numbe
           </Panel>
           <Panel>
             <h2 className="text-base font-bold">HTML 템플릿</h2>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">신청 폼을 공개하기 전까지 다른 템플릿으로 바꿀 수 있습니다.</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">신청 폼을 공개하기 전까지 다른 템플릿으로 변경할 수 있습니다.</p>
             <TemplatePicker value={templateId} onChange={setTemplateId} />
             <p role="alert" className="mt-2 text-destructive empty:hidden">
               {errors.template}

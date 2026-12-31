@@ -255,3 +255,16 @@ export function Pager({ page, size, total, sizes, unit, onPage, onSize }: PagerP
     </div>
   );
 }
+
+/**
+ * 휴대폰에서 두 칸만 보이는 표의 칸 너비. 첫 칸이 나머지를 모두 사용
+ * 숨긴 머리글이 있으면 td에 지정한 너비가 적용되지 않아 따로 지정
+ */
+export function PhoneColumns({ last }: { last: string }) {
+  return (
+    <colgroup className="sm:hidden">
+      <col />
+      <col className={last} />
+    </colgroup>
+  );
+}

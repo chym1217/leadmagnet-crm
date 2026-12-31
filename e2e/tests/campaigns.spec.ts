@@ -155,7 +155,7 @@ test("설정을 바꾸면 저장하기 전에도 미리보기에 표시됨", asy
   await page.getByLabel("완료 문구").fill("메일을 확인해 주세요.");
   await page.getByLabel("자료 링크 (선택)").fill("https://example.com/guide");
   await page.getByRole("button", { name: "완료 화면" }).click();
-  await expect(page.getByText("메일을 확인해 주세요.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "신청 완료" }).getByText("메일을 확인해 주세요.")).toBeVisible();
   await expect(page.getByRole("link", { name: "자료 받기" })).toHaveAttribute("href", "https://example.com/guide");
 });
 

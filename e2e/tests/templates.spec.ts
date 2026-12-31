@@ -20,7 +20,7 @@ test("HTML을 등록하고, 목록에서 찾고, 사용을 중지할 수 있음"
   await expect(page.getByText("입력칸 3개를 찾았습니다.")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "관심 있는 주제선택드롭다운콘텐츠 기획영상 편집광고 운영" }).first()).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "이메일필수이메일" }).first()).toBeVisible();
-  await expect(page.getByText("캠페인마다 바꿀 수 있는 문구를 찾았습니다: 제목, 설명, 버튼 문구")).toBeVisible();
+  await expect(page.getByText("캠페인마다 수정할 수 있는 문구를 찾았습니다: 제목, 설명, 버튼 문구")).toBeVisible();
   const preview = page.frameLocator('iframe[title="신청 폼 미리보기"]');
   await expect(preview.getByRole("button", { name: "무료 가이드 받기" })).toBeVisible();
 

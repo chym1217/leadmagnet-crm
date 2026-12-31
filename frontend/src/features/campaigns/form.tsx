@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { Completion } from "@/features/public-form/completion";
 import type { FormTexts, FrameSettings } from "@/features/public-form/isolated-frame";
 import { PreviewPanel } from "@/features/templates/html-preview";
@@ -140,7 +141,7 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
       <form onSubmit={submit} noValidate className="min-w-0">
-        <fieldset disabled={pending} className="grid min-w-0 gap-4">
+        <fieldset disabled={pending} className="grid min-w-0 grid-cols-1 gap-4">
           <Panel className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-base font-bold wrap-anywhere">{form.templateName}</h2>
@@ -169,7 +170,7 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
               <li>이메일이나 연락처 중 하나는 필수로 선택해야 합니다.</li>
               <li>표시 이름은 신청 폼과 신청자 명단에 나옵니다.</li>
               <li>종류가 이메일, 연락처, 이름인 칸은 각각 하나만 둘 수 있습니다.</li>
-              {form.published && <li>공개한 뒤에는 종류를 바꿀 수 없습니다.</li>}
+              {form.published && <li>공개한 뒤에는 종류를 변경할 수 없습니다.</li>}
             </ul>
             <FieldSettings
               fields={draft.fields}
@@ -236,6 +237,7 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
             <TextField
               id="completion-message"
               label="완료 문구"
+              rows={3}
               value={draft.completionMessage}
               maxLength={300}
               error={fieldErrors.completionMessage}
@@ -297,8 +299,8 @@ function Editor({ id, form }: { id: number; form: CampaignForm }) {
       {dialog === "publish" && (
         <Dialog title="신청 폼을 공개할까요?" onClose={() => setDialog(null)}>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>공개하면 템플릿과 입력칸의 종류를 바꿀 수 없습니다.</li>
-            <li>문구, 표시 이름, 개인정보 안내, 완료 화면은 공개한 뒤에도 바꿀 수 있습니다.</li>
+            <li>공개하면 템플릿과 입력칸의 종류를 변경할 수 없습니다.</li>
+            <li>문구, 표시 이름, 개인정보 안내, 완료 화면은 공개한 뒤에도 수정할 수 있습니다.</li>
           </ul>
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setDialog(null)}>
@@ -353,24 +355,27 @@ function TemplateDialog({ id, current, onChanged, onClose }: TemplateDialogProps
 type TextFieldProps = Omit<React.ComponentProps<"input">, "onChange"> & {
   id: string;
   label: string;
+  /** 지정하면 여러 줄 입력. Enter는 줄바꿈이고 저장하지 않음 */
+  rows?: number;
   hint?: string;
   error?: string;
   onChange: (value: string) => void;
 };
 
-function TextField({ id, label, hint, error, onChange, ...props }: TextFieldProps) {
+function TextField({ id, label, rows, hint, error, onChange, value, maxLength, ...props }: TextFieldProps) {
+  const shared = {
+    id,
+    value,
+    maxLength,
+    className: "mt-2",
+    "aria-invalid": !!error,
+    "aria-describedby": `${id}-note`,
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value),
+  };
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        autoComplete="off"
-        className="mt-2"
-        aria-invalid={!!error}
-        aria-describedby={`${id}-note`}
-        onChange={(event) => onChange(event.target.value)}
-        {...props}
-      />
+      {rows ? <Textarea {...shared} rows={rows} /> : <Input {...shared} autoComplete="off" {...props} />}
       <p id={`${id}-note`} className={`mt-1.5 text-[13px] empty:hidden ${error ? "text-destructive" : "text-muted-foreground"}`}>
         {error ?? hint}
       </p>

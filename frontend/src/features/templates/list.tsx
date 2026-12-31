@@ -2,7 +2,7 @@
 
 import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
-import { Filter, ListPanel, Pager, SearchBox, useListState } from "@/components/admin/list";
+import { Filter, ListPanel, Pager, PhoneColumns, SearchBox, useListState } from "@/components/admin/list";
 import { PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
@@ -36,6 +36,7 @@ export function TemplateList() {
         empty={{ title: "등록한 HTML 템플릿이 없습니다", text: "AI로 만든 HTML 파일을 등록해 주세요.", action: <RegisterButton /> }}
       >
         <table className="w-full table-fixed text-left">
+          <PhoneColumns last="w-28" />
           <thead className="text-[13px] text-muted-foreground max-sm:sr-only">
             <tr className="h-10 *:px-4 *:font-medium">
               <th>템플릿</th>
@@ -60,7 +61,7 @@ export function TemplateList() {
                   </Link>
                   <span className="block truncate text-[13px] text-muted-foreground">{item.fileName}</span>
                 </td>
-                <td className="max-sm:w-32 max-sm:text-right">
+                <td className="max-sm:text-right">
                   <ActiveBadge active={item.active} />
                 </td>
                 <td className="max-md:hidden">{item.campaignCount}개</td>

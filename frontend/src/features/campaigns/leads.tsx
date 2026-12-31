@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { Dialog } from "@/components/admin/dialog";
-import { Filter, ListPanel, Pager, SearchBox, Select, useListState } from "@/components/admin/list";
+import { Filter, ListPanel, Pager, PhoneColumns, SearchBox, Select, useListState } from "@/components/admin/list";
 import { Button } from "@/components/ui/button";
 import type { Page } from "@/features/templates/templates";
 import { api } from "@/lib/api";
@@ -147,6 +147,7 @@ export function CampaignLeads({ id }: { id: number }) {
       >
         <div className="sm:overflow-x-auto">
           <table className="w-full text-left max-sm:table-fixed sm:whitespace-nowrap">
+            <PhoneColumns last="w-34" />
             <thead className="text-[13px] text-muted-foreground max-sm:sr-only">
               <tr className="h-9 *:px-4 *:font-medium">
                 <th className="w-px">순번</th>
@@ -205,7 +206,7 @@ export function CampaignLeads({ id }: { id: number }) {
                   })}
                   <td className="max-sm:hidden">동의</td>
                   <td className={`max-sm:hidden ${lead.marketingAgreed ? "" : "text-muted-foreground"}`}>{marketingLabel(lead.marketingAgreed)}</td>
-                  <td className="max-sm:w-34">
+                  <td>
                     <span className="flex items-center gap-2 text-[13px] max-sm:justify-end">
                       <ChannelName channel={lead.channel} />
                     </span>

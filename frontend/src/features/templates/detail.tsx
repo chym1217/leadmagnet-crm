@@ -86,7 +86,7 @@ export function TemplateDetail({ id }: { id: number }) {
         )}
       </PageHeader>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_416px]">
-        <div className="grid min-w-0 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
           {toggle.isError && (
             <p role="alert" className="text-sm text-destructive">
               {toggle.error.message}
@@ -107,7 +107,7 @@ export function TemplateDetail({ id }: { id: number }) {
           <Panel>
             <h2 className="text-base font-bold">신청 폼 문구</h2>
             <p className="mt-0.5 text-[13px] text-muted-foreground">
-              {editable.length > 0 ? "캠페인에서 수정할 수 있습니다." : "바꿀 수 있는 문구가 없어 모든 캠페인에 같은 문구가 표시됩니다."}
+              {editable.length > 0 ? "캠페인에서 수정할 수 있습니다." : "수정할 수 있는 문구가 없어 모든 캠페인에 같은 문구가 표시됩니다."}
             </p>
             <dl className="mt-3 divide-y divide-border border-y border-border empty:hidden">
               {editable.map(({ label, value }) => (

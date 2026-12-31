@@ -2,7 +2,7 @@
 
 import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
-import { Filter, ListPanel, Pager, SearchBox, useListState } from "@/components/admin/list";
+import { Filter, ListPanel, Pager, PhoneColumns, SearchBox, useListState } from "@/components/admin/list";
 import { PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
@@ -39,6 +39,7 @@ export function CampaignList() {
         empty={{ title: "아직 만든 캠페인이 없습니다", text: "HTML 템플릿을 골라 첫 캠페인을 만들어 주세요.", action: <CreateButton /> }}
       >
         <table className="w-full table-fixed text-left">
+          <PhoneColumns last="w-28" />
           <thead className="text-[13px] text-muted-foreground max-sm:sr-only">
             <tr className="h-10 *:px-4 *:font-medium">
               <th>캠페인</th>
@@ -63,7 +64,7 @@ export function CampaignList() {
                   </Link>
                   <span className="block truncate text-[13px] text-muted-foreground">{item.templateName}</span>
                 </td>
-                <td className="max-sm:w-28 max-sm:text-right">
+                <td className="max-sm:text-right">
                   <FormBadge status={item.status} />
                   <span className="mt-1 block text-[13px] text-muted-foreground sm:hidden">신청자 {item.leadCount.toLocaleString()}명</span>
                 </td>

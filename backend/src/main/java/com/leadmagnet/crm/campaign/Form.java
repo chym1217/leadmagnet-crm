@@ -126,7 +126,7 @@ public class Form {
 			FormField field = byKey.get(change.key());
 			FieldKind kind = change.kind();
 			if (kind != field.getKind() && isPublished()) {
-				throw conflict("KIND_LOCKED", "공개한 뒤에는 입력칸의 종류를 바꿀 수 없습니다.");
+				throw conflict("KIND_LOCKED", "공개한 뒤에는 입력칸의 종류를 변경할 수 없습니다.");
 			}
 			if (kind != FieldKind.ETC) {
 				if (field.isChoice()) {
@@ -146,7 +146,7 @@ public class Form {
 			return;
 		}
 		if (next == FormStatus.DRAFT || (next == FormStatus.CLOSED && status == FormStatus.DRAFT)) {
-			throw conflict("INVALID_STATUS", "지금 상태에서는 바꿀 수 없습니다.");
+			throw conflict("INVALID_STATUS", "지금 상태에서는 변경할 수 없습니다.");
 		}
 		if (next == FormStatus.OPEN) {
 			requireContact();

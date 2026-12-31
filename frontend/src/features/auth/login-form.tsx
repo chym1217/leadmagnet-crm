@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -77,7 +78,7 @@ export function LoginForm() {
               type={visible ? "text" : "password"}
               autoComplete="current-password"
               maxLength={100}
-              className="pr-18 sm:h-12 md:text-[15px]"
+              className="pr-13 sm:h-12 md:text-[15px]"
               aria-invalid={!!errors.password}
               aria-describedby="password-error"
             />
@@ -85,9 +86,9 @@ export function LoginForm() {
               type="button"
               onClick={() => setVisible(!visible)}
               aria-label={visible ? "비밀번호 숨기기" : "비밀번호 보기"}
-              className="absolute top-0 right-1 h-11 sm:top-0.5 cursor-pointer rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
+              className="absolute top-0 right-1 grid size-11 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:text-foreground sm:top-0.5"
             >
-              {visible ? "숨기기" : "보기"}
+              {visible ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
             </button>
           </div>
           <FieldError id="password-error" message={errors.password} />

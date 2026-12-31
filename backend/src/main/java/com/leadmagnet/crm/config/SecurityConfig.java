@@ -73,7 +73,7 @@ public class SecurityConfig {
 				.authenticationEntryPoint((request, response, e) -> write(jsonMapper, response, 401,
 						ApiError.of("LOGIN_REQUIRED", "로그인이 필요합니다.")))
 				.accessDeniedHandler((request, response, e) -> write(jsonMapper, response, 403,
-						ApiError.of("FORBIDDEN", "요청을 확인할 수 없습니다. 화면을 새로 고친 뒤 다시 시도해 주세요."))))
+						ApiError.of("FORBIDDEN", "요청을 확인할 수 없습니다. 화면을 새로고침한 뒤 다시 시도해 주세요."))))
 			.requestCache(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)

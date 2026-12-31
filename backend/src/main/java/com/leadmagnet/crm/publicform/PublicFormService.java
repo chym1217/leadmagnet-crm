@@ -13,12 +13,17 @@ import com.leadmagnet.crm.template.FieldKind;
 import com.leadmagnet.crm.visit.VisitRecorder;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /** 배포 링크로 들어온 방문자의 요청 */
 @Service
 public class PublicFormService {
+
+	/** DB의 코드 칸은 영문과 숫자만 비교할 수 있어, 한글이 섞인 주소는 조회하기 전에 제외 */
+	private static final Pattern CODE = Pattern.compile("[0-9A-Za-z]{1,20}");
 
 	private final LinkRepository links;
 	private final CampaignService campaigns;
@@ -47,7 +52,9 @@ public class PublicFormService {
 
 	/** 없는 링크와 공개하지 않은 폼은 구분하지 않고 같은 오류로 응답 */
 	public OpenForm open(String code) {
-		return links.findByCode(code)
+		return Optional.of(code)
+			.filter(value -> CODE.matcher(value).matches())
+			.flatMap(links::findByCode)
 			.map(link -> new OpenForm(link, campaigns.getByFormId(link.getFormId())))
 			.filter(found -> found.form().getStatus() == FormStatus.OPEN)
 			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "FORM_NOT_AVAILABLE", "지금은 신청할 수 없습니다."));

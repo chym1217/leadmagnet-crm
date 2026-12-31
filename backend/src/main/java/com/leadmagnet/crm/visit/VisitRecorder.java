@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 방문 기록. 같은 방문자가 같은 링크를 30분 안에 다시 열면 같은 방문 */
@@ -22,7 +23,8 @@ public class VisitRecorder {
 		this.clock = clock;
 	}
 
-	@Transactional
+	/** MySQL의 기본 격리 수준은 없는 기록을 찾을 때 옆 링크의 자리까지 잠가, 동시에 방문하면 교착 발생. 같은 링크의 중복은 아래의 링크 잠금으로 방지 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void record(Long linkId, String visitorId) {
 		// 동시에 열어도 한 번만 기록하도록 링크 잠금
 		jdbc.sql("SELECT id FROM links WHERE id = :linkId FOR UPDATE").param("linkId", linkId).query(Long.class).single();

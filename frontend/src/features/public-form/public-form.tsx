@@ -51,14 +51,15 @@ export function PublicForm({ code }: { code: string }) {
     );
   }
   if (info.isError && !info.data) {
-    const closed = info.error instanceof ApiError && info.error.status === 404;
+    // 한글이나 특수문자가 섞인 주소는 서버가 400으로 거절
+    const closed = info.error instanceof ApiError && [400, 404].includes(info.error.status);
     return (
       <main className="grid min-h-dvh place-content-center justify-items-center bg-card px-6 text-center">
         <h1 className="text-2xl font-bold tracking-tight">{closed ? "지금은 신청할 수 없습니다" : "신청 폼을 불러오지 못했습니다"}</h1>
         <p className="mt-2 text-muted-foreground">
           {closed ? (
             <>
-              링크가 올바르지 않거나 신청이 끝났습니다.
+              신청이 마감되었거나 링크가 올바르지 않습니다.
               <br />
               안내받은 링크를 다시 확인해 주세요.
             </>

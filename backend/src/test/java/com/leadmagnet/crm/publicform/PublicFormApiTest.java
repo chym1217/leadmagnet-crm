@@ -240,11 +240,32 @@ class PublicFormApiTest {
 	}
 
 	@Test
+	@DisplayName("여러 링크에 방문자가 동시에 들어와도 오류 없이 모두 기록")
+	void recordsVisitsToManyLinksConcurrently() throws Exception {
+		List<String> forms = List.of(form, link("X"), link("YOUTUBE"), link("THREADS"));
+		List<Callable<Integer>> requests = new ArrayList<>();
+		for (int i = 0; i < 40; i++) {
+			ApiClient client = visitor();
+			String path = forms.get(i % forms.size()) + "/visits";
+			requests.add(() -> client.postWithoutCsrf(path, Map.of()).status());
+		}
+		List<Integer> statuses = new ArrayList<>();
+		try (ExecutorService executor = Executors.newFixedThreadPool(16)) {
+			for (var result : executor.invokeAll(requests)) {
+				statuses.add(result.get());
+			}
+		}
+		assertThat(statuses).containsOnly(204);
+		assertThat(visits()).isEqualTo(40);
+	}
+
+	@Test
 	@DisplayName("없는 링크, 준비 중이거나 중지한 폼은 정보, HTML, 방문, 신청을 모두 404로 거절")
 	void hidesClosedForm() {
 		Map<String, Object> body = body(Map.of("email", List.of("closed@example.com")));
 		status("CLOSED");
-		for (String path : List.of(form, "/api/public/forms/AAAAAAAAAA")) {
+		for (String path : List.of(form, "/api/public/forms/AAAAAAAAAA", "/api/public/forms/%EA%B0%80%EB%82%98", "/api/public/forms/%F0%9F%98%80",
+				"/api/public/forms/" + "A".repeat(300))) {
 			assertThat(visitor.get(path).body().get("code").asString()).isEqualTo("FORM_NOT_AVAILABLE");
 			assertThat(visitor.get(path + "/html").status()).isEqualTo(404);
 			assertThat(visitor.postWithoutCsrf(path + "/visits", Map.of()).status()).isEqualTo(404);

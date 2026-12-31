@@ -1,37 +1,50 @@
-# 0001. 기술 스택과 구조
+# 0001. 기술 스택과 구조 선정
 
-- 상태: 확정
-- 날짜: 2026-12-28
+**화면은 Next.js, API는 Spring Boot, 데이터는 MySQL로 나누고, 브라우저는 Next.js 주소로만 요청합니다.**
 
-## 상황
+## 배경
 
-작성 예정
+관리자 화면, 공개 신청 폼, 성과 집계 기능을 구현해야 합니다. 관계형 데이터베이스는 필수입니다.
+
+신청자의 개인정보를 보호하고, 동시에 신청해도 중복 저장되지 않아야 합니다. 또한 복잡한 환경 설정 없이 실행할 수 있어야 합니다.
 
 ## 결정
 
-### 기술 스택
+요청은 **브라우저 → Next.js → Spring Boot → MySQL** 순서로 전달됩니다. 관리자 화면과 공개 신청 폼은 같은 Next.js 앱에서 제공합니다.
 
-- API 서버: Java 21, Spring Boot, Spring Security, JPA
-- 화면: Next.js, React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query
-- 데이터베이스: MySQL 8.4, 스키마 관리는 Flyway
-- API 문서: 제출용은 `docs/api.md`, 개발 중 확인용은 Swagger 화면(springdoc)
-- 테스트: JUnit 5, Testcontainers, Playwright
+| 구분 | 선택 |
+|---|---|
+| 화면 | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query |
+| API 서버 | Java 21, Spring Boot 4.1, Spring Security, JPA |
+| 데이터베이스 | MySQL 8.4, Flyway |
+| 테스트 | JUnit 5, Testcontainers, Playwright |
+| 실행 | Docker Compose. 포트는 실행한 컴퓨터에서만 접속 가능 |
+| 예시 데이터 | 처음 실행할 때 가짜 데이터 추가. 설정으로 끌 수 있음 |
+| API 문서 | 제출용은 [docs/api.md](../api.md), 개발 중 확인용은 Swagger |
 
-### 구조
+## 선택 근거
 
-- 화면(Next.js) 하나, API 서버(Spring Boot) 하나, MySQL 하나로 구성합니다.
-- 관리자 화면과 공개 폼은 같은 Next.js에서 제공합니다.
-- 처음 실행하면 화면을 바로 확인할 수 있도록 예시 데이터를 넣습니다. 이름과 연락처는 모두 가짜이고, 설정으로 끌 수 있습니다.
-- 브라우저는 화면 주소로만 요청합니다. API 서버와 데이터베이스는 외부에 열지 않습니다.
+- 지원 직무에서 사용하는 Spring과 Next.js를 기준으로 선택했습니다.
+- 두 기술을 함께 사용해 구현해 보고자, 화면은 Next.js, API는 Spring Boot가 맡도록 역할을 나누었습니다.
+- 화면, API 서버, 데이터베이스를 하나씩만 두어 구성을 단순하게 유지했습니다.
 
-## 이유
+**이 과제에 활용한 점**
 
-작성 예정
+- **개인정보 보호:** 로그인, CSRF 방어, 비밀번호 암호화에 Spring Security의 기능을 사용했습니다.
+- **중복 신청 방지:** 동시에 신청해도 한 건만 저장되도록 MySQL의 유일 제약을 사용했습니다.
+- **데이터 처리:** 캠페인과 폼 설정은 JPA로, 신청 저장과 집계는 SQL로 처리했습니다.
+- **단순한 연결:** 브라우저가 한 주소로만 요청해 CORS 설정이 필요 없습니다. 대신 등록한 HTML의 [격리](0002-html-isolation.md)가 필요합니다.
+- **테스트:** 서버 테스트도 실제 MySQL에서 실행합니다.
 
-## 고려한 다른 방법
+## 고려한 대안
 
-작성 예정
+| 대안 | 선택하지 않은 이유 |
+|---|---|
+| PHP로 구현 | 지원 직무에서 사용하는 기술을 기준으로 정함 |
+| Java로만 구현 | Next.js를 함께 사용해 화면을 구현해 보고자 함 |
+| Next.js로만 구현 | Spring Boot를 함께 사용해 API를 구현해 보고자 함 |
 
 ## 한계
 
-작성 예정
+- **서버 확장:** 세션과 횟수 제한이 메모리에 있어, 서버를 늘리려면 공용 저장소가 필요합니다.
+- **형식 불일치:** 요청과 응답 형식을 두 언어로 각각 정의해, 한쪽만 바꿔도 컴파일할 때 알 수 없습니다.

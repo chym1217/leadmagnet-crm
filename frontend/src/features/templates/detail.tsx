@@ -1,8 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Info, Plus } from "lucide-react";
+import { Info, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { DeleteDialog } from "@/components/admin/delete-dialog";
 import { FormAlert } from "@/components/admin/form-error";
 import { PageHeader } from "@/components/admin/page-header";
 import { Notice, Panel } from "@/components/admin/panel";
@@ -14,13 +16,15 @@ import { formatDateTime } from "@/lib/format";
 import { ActiveBadge } from "./active-badge";
 import { FieldList } from "./field-list";
 import { PreviewPanel } from "./html-preview";
-import { changeActive, previewUrl, templateKeys, editableTexts, useTemplate } from "./templates";
+import { changeActive, deleteTemplate, previewUrl, templateKeys, editableTexts, useTemplate } from "./templates";
 
 const BACK = { href: "/admin/templates", label: "HTML 템플릿" };
 
 export function TemplateDetail({ id }: { id: number }) {
   const queryClient = useQueryClient();
   const template = useTemplate(id);
+  const campaignCount = useRecentCampaigns(id).data?.total ?? 0;
+  const [deleting, setDeleting] = useState(false);
   const toggle = useMutation({
     mutationFn: changeActive,
     onSuccess: (updated) => {
@@ -77,6 +81,10 @@ export function TemplateDetail({ id }: { id: number }) {
         >
           {active ? "사용 중지" : "다시 사용"}
         </Button>
+        <Button variant="secondary" className="bg-card" onClick={() => setDeleting(true)}>
+          <Trash2 aria-hidden />
+          삭제
+        </Button>
         {active && (
           <Button asChild>
             <Link href={`/admin/campaigns/new?template=${id}`}>
@@ -119,14 +127,27 @@ export function TemplateDetail({ id }: { id: number }) {
         </div>
         <PreviewPanel src={previewUrl(id)} />
       </div>
+      {deleting && (
+        <DeleteDialog
+          target="템플릿"
+          name={name}
+          blocked={campaignCount > 0 ? "캠페인에서 사용 중인 템플릿은 삭제할 수 없습니다." : null}
+          listPath={BACK.href}
+          onDelete={() => deleteTemplate(id)}
+          onClose={() => setDeleting(false)}
+        >
+          <p>등록한 HTML도 함께 삭제되며, 되돌릴 수 없습니다.</p>
+        </DeleteDialog>
+      )}
     </>
   );
 }
 
 const RECENT = 10;
+const useRecentCampaigns = (templateId: number) => useCampaigns({ templateId, page: 1, size: RECENT });
 
 function UsedCampaigns({ templateId }: { templateId: number }) {
-  const campaigns = useCampaigns({ templateId, page: 1, size: RECENT });
+  const campaigns = useRecentCampaigns(templateId);
   const total = campaigns.data?.total ?? 0;
 
   return (

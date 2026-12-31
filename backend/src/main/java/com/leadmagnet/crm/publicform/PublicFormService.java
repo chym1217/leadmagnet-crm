@@ -6,6 +6,7 @@ import com.leadmagnet.crm.campaign.Form;
 import com.leadmagnet.crm.campaign.FormStatus;
 import com.leadmagnet.crm.common.ApiException;
 import com.leadmagnet.crm.lead.LeadStore;
+import com.leadmagnet.crm.lead.LeadStore.SaveResult;
 import com.leadmagnet.crm.lead.NewLead;
 import com.leadmagnet.crm.link.Link;
 import com.leadmagnet.crm.link.LinkRepository;
@@ -55,13 +56,13 @@ public class PublicFormService {
 		return Optional.of(code)
 			.filter(value -> CODE.matcher(value).matches())
 			.flatMap(links::findByCode)
-			.map(link -> new OpenForm(link, campaigns.getByFormId(link.getFormId())))
+			.flatMap(link -> campaigns.findByFormId(link.getFormId()).map(campaign -> new OpenForm(link, campaign)))
 			.filter(found -> found.form().getStatus() == FormStatus.OPEN)
-			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "FORM_NOT_AVAILABLE", "지금은 신청할 수 없습니다."));
+			.orElseThrow(PublicFormService::notAvailable);
 	}
 
 	public void visit(String code, String visitorId) {
-		visits.record(open(code).link().getId(), visitorId);
+		record(open(code), visitorId);
 	}
 
 	public Submitted submit(String code, String visitorId, Map<String, List<String>> sent, boolean privacyAgreed,
@@ -78,12 +79,26 @@ public class PublicFormService {
 			throw new ApiException(HttpStatus.CONFLICT, "CONSENT_CHANGED", "개인정보 안내가 바뀌었습니다. 다시 확인하고 동의해 주세요.");
 		}
 		// 방문 기록이 실패했거나 운영자의 확인이라 빠진 경우에도 방문자 없이 신청만 남지 않도록 기록
-		visits.record(found.link().getId(), visitorId);
+		record(found, visitorId);
 		Map<FieldKind, String> contacts = answers.contacts();
-		boolean saved = leads.save(new NewLead(form.getId(), found.link().getId(), visitorId,
+		SaveResult result = leads.save(new NewLead(form.getId(), found.link().getId(), visitorId,
 				contacts.get(FieldKind.NAME), contacts.get(FieldKind.EMAIL), contacts.get(FieldKind.PHONE),
 				answers.answers(), consentText, form.isMarketingEnabled() ? marketingAgreed : null));
-		return new Submitted(saved, form);
+		if (result == SaveResult.FORM_DELETED) {
+			throw notAvailable();
+		}
+		return new Submitted(result == SaveResult.SAVED, form);
+	}
+
+	/** 폼을 확인한 직후 캠페인이 삭제되면 없는 링크와 같은 오류로 응답 */
+	private void record(OpenForm found, String visitorId) {
+		if (!visits.record(found.link().getId(), visitorId)) {
+			throw notAvailable();
+		}
+	}
+
+	private static ApiException notAvailable() {
+		return new ApiException(HttpStatus.NOT_FOUND, "FORM_NOT_AVAILABLE", "지금은 신청할 수 없습니다.");
 	}
 
 }

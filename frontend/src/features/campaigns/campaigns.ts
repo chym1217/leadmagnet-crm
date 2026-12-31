@@ -14,7 +14,7 @@ export type CampaignItem = {
   leadCount: number;
   createdAt: string;
 };
-export type Campaign = { id: number; name: string; status: FormStatus; templateId: number; templateName: string; createdAt: string };
+export type Campaign = { id: number; name: string; status: FormStatus; templateId: number; templateName: string; leadCount: number; createdAt: string };
 /** originalLabel은 HTML에 적힌 이름 */
 export type FormField = Field & { originalLabel: string };
 export type FormSettings = {
@@ -70,6 +70,7 @@ export const useLinks = (id: number) =>
 
 export const createCampaign = (body: { name: string; templateId: number | null }) => api.post<Campaign>(PATH, body);
 export const renameCampaign = (id: number, name: string) => api.patch<Campaign>(`${PATH}/${id}`, { name });
+export const deleteCampaign = (id: number) => api.delete(`${PATH}/${id}`);
 export const changeTemplate = (id: number, templateId: number) => api.put<CampaignForm>(`${PATH}/${id}/template`, { templateId });
 export const changeStatus = (id: number, status: FormStatus) => api.patch<CampaignForm>(`${PATH}/${id}/form/status`, { status });
 export const createLink = (id: number, channel: Channel) => api.post<Link>(`${PATH}/${id}/links`, { channel });

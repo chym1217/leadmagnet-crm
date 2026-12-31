@@ -28,6 +28,11 @@ public class TemplateListQuery {
 			long campaignCount, Instant createdAt) {
 	}
 
+	/** 준비 중이거나 중지한 캠페인도 포함 */
+	long campaignCount(Long id) {
+		return jdbc.sql("SELECT COUNT(*) FROM campaigns WHERE template_id = :id").param("id", id).query(Long.class).single();
+	}
+
 	public PageResponse<Item> find(PageQuery query, Boolean active) {
 		long total = jdbc.sql("SELECT COUNT(*) FROM templates t " + WHERE)
 			.param("like", query.like())

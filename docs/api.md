@@ -32,9 +32,11 @@
 | 401 | 로그인 필요 |
 | 403 | CSRF 토큰이 없거나 다름 |
 | 404 | 찾을 수 없음 |
+| 405 | 지원하지 않는 요청 방식 |
 | 409 | 지금 상태에서 할 수 없음 |
 | 413 | 파일 크기 초과 |
 | 429 | 요청 횟수 초과 |
+| 500 | 서버 오류. `code`는 `SERVER_ERROR`입니다. |
 
 ## 인증
 
@@ -221,6 +223,17 @@
 | 400 | `INVALID_INPUT` | `active`가 없습니다. |
 | 404 | `TEMPLATE_NOT_FOUND` | 템플릿이 없습니다. |
 
+### 템플릿 삭제
+
+`DELETE /api/admin/templates/{id}`
+
+사용하는 캠페인이 없을 때만 삭제할 수 있습니다. 준비 중이거나 중지한 캠페인도 사용하는 캠페인에 포함됩니다. 응답은 `204`입니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 404 | `TEMPLATE_NOT_FOUND` | 템플릿이 없습니다. |
+| 409 | `TEMPLATE_IN_USE` | 사용하는 캠페인이 있습니다. |
+
 ### 템플릿 미리보기
 
 `GET /api/admin/templates/{id}/preview`
@@ -315,6 +328,7 @@
   "status": "DRAFT",
   "templateId": 1,
   "templateName": "가이드 신청 양식",
+  "leadCount": 0,
   "createdAt": "2026-12-29T09:00:00Z"
 }
 ```
@@ -337,11 +351,21 @@
 |---|---|---|
 | 400 | `INVALID_INPUT` | 이름이 없거나 50자를 넘습니다. |
 
+### 캠페인 삭제
+
+`DELETE /api/admin/campaigns/{id}`
+
+공개 중이 아니고 신청자가 없을 때만 삭제할 수 있습니다. 신청 폼, 배포 링크, 방문 기록도 함께 삭제됩니다. 응답은 `204`입니다.
+
+| 상태 코드 | `code` | 언제 |
+|---|---|---|
+| 409 | `CAMPAIGN_IN_USE` | 신청 폼이 공개 중이거나 신청자가 있습니다. |
+
 ### 캠페인의 템플릿 변경
 
 `PUT /api/admin/campaigns/{id}/template`
 
-신청 폼을 처음 공개하기 전까지만 바꿀 수 있습니다. 입력칸은 새 템플릿에 맞춰 다시 만들고, 나머지 설정은 유지합니다.
+신청 폼을 처음 공개하기 전까지만 변경할 수 있습니다. 입력칸은 새 템플릿에 맞춰 다시 만들고, 나머지 설정은 유지합니다.
 
 | 요청 값 | 형식 | 필수 | 설명 |
 |---|---|---|---|
@@ -383,10 +407,10 @@
 
 | 응답 값 | 설명 |
 |---|---|
-| `published` | 한 번이라도 공개했는지 여부. `true`면 HTML과 입력칸의 종류를 바꿀 수 없습니다. |
+| `published` | 한 번이라도 공개했는지 여부. `true`면 HTML과 입력칸의 종류를 변경할 수 없습니다. |
 | `fields[].originalLabel` | HTML에 적힌 이름 |
 | `texts` | 이 캠페인에서 바꾼 제목, 설명, 버튼 문구. 바꾸지 않았으면 `null`입니다. |
-| `originalTexts` | HTML의 원래 문구. HTML에 `data-edit` 표시가 없어 바꿀 수 없으면 `null`입니다. |
+| `originalTexts` | HTML의 원래 문구. HTML에 `data-edit` 표시가 없어 수정할 수 없으면 `null`입니다. |
 | `resourceUrl` | 신청 완료 화면의 자료 링크. 없으면 `null`입니다. |
 
 ### 신청 폼 설정 저장
@@ -411,7 +435,7 @@
 | `fields[].label` | 문자열, 50자까지 | 예 | 표시 이름 |
 | `fields[].kind` | `NAME`, `EMAIL`, `PHONE`, `ETC` | 예 | `ETC`를 뺀 종류는 각각 한 칸에만 지정할 수 있습니다. 선택하는 칸은 `ETC`만 사용할 수 있습니다. |
 | `fields[].required` | `true`, `false` | 예 | 필수 여부 |
-| `texts.title` | 문자열, 100자까지 | 아니요 | 제목. 비우면 HTML의 원래 문구를 표시합니다. 문구는 모두 글자로만 처리하고, 공개한 뒤에도 바꿀 수 있습니다. |
+| `texts.title` | 문자열, 100자까지 | 아니요 | 제목. 비우면 HTML의 원래 문구를 표시합니다. 문구는 모두 글자로만 처리하고, 공개한 뒤에도 수정할 수 있습니다. |
 | `texts.description` | 문자열, 300자까지 | 아니요 | 설명. 비우면 HTML의 원래 문구를 표시합니다. |
 | `texts.button` | 문자열, 30자까지 | 아니요 | 버튼 문구. 비우면 HTML의 원래 문구를 표시합니다. |
 | `completionMessage` | 문자열, 300자까지 | 예 | 신청 완료 문구 |
@@ -426,7 +450,7 @@
 |---|---|---|
 | 400 | `INVALID_INPUT` | 필수 값이 없거나, 길이나 주소 형식이 올바르지 않습니다. |
 | 400 | `INVALID_FORM` | 입력칸이 HTML과 다르거나, 종류나 보유 기간이 허용한 값이 아닙니다. |
-| 409 | `KIND_LOCKED` | 공개한 적이 있는 신청 폼에서 입력칸의 종류를 바꾸려고 합니다. |
+| 409 | `KIND_LOCKED` | 공개한 적이 있는 신청 폼에서 입력칸의 종류를 변경하려고 합니다. |
 | 409 | `CONTACT_REQUIRED` | 공개 중인 신청 폼에서 필수인 이메일과 연락처가 모두 없어집니다. |
 
 ### 신청 폼 공개와 중지
@@ -541,7 +565,7 @@
 
 ```json
 {
-  "fields": [{ "key": "email", "label": "받을 이메일", "originalLabel": "이메일", "required": true }],
+  "fields": [{ "key": "email", "label": "받을 이메일", "originalLabel": "이메일", "kind": "EMAIL", "required": true }],
   "texts": { "title": "1월 인스타 성장 가이드", "description": null, "button": null },
   "purpose": "무료 자료 제공 및 안내",
   "retention": "1년",
@@ -553,6 +577,7 @@
 | 응답 값 | 설명 |
 |---|---|
 | `originalLabel` | HTML에 적힌 이름 |
+| `kind` | 입력칸의 종류. `EMAIL`, `PHONE`, `NAME`, `ETC`. 신청하기 전에 형식을 안내할 때 사용합니다. |
 | `purpose`, `retention` | 개인정보 수집 목적과 보유 기간 |
 | `marketing` | 광고 수신 동의를 받는지 여부 |
 | `texts` | 이 캠페인에서 바꾼 제목, 설명, 버튼 문구. `null`이면 HTML의 원래 문구를 표시합니다. |

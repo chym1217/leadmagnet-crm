@@ -6,6 +6,7 @@ import com.leadmagnet.crm.template.Template;
 import com.leadmagnet.crm.template.TemplateService;
 import java.time.Clock;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -51,9 +52,8 @@ public class CampaignService {
 	}
 
 	@Transactional(readOnly = true)
-	public CampaignForm getByFormId(Long formId) {
-		Form form = forms.findById(formId).orElseThrow(CampaignService::notFound);
-		return withForm(form.getCampaignId(), form);
+	public Optional<CampaignForm> findByFormId(Long formId) {
+		return forms.findById(formId).map(form -> withForm(form.getCampaignId(), form));
 	}
 
 	public void requireExists(Long id) {
@@ -64,7 +64,7 @@ public class CampaignService {
 
 	@Transactional
 	public CampaignForm rename(Long id, String name) {
-		CampaignForm found = get(id);
+		CampaignForm found = withForm(id, lock(id));
 		found.campaign().rename(name);
 		return found;
 	}
@@ -113,7 +113,7 @@ public class CampaignService {
 		return new CampaignForm(campaign, form, templates.get(campaign.getTemplateId()));
 	}
 
-	private static ApiException notFound() {
+	static ApiException notFound() {
 		return new ApiException(HttpStatus.NOT_FOUND, "CAMPAIGN_NOT_FOUND", "캠페인을 찾을 수 없습니다.");
 	}
 

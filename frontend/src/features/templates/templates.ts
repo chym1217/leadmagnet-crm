@@ -60,6 +60,7 @@ function upload(file: File, name?: string) {
 export const analyzeHtml = (file: File) => api.post<Analysis>(`${PATH}/analyze`, upload(file));
 export const registerTemplate = ({ file, name }: { file: File; name: string }) => api.post<Template>(PATH, upload(file, name));
 export const changeActive = ({ id, active }: { id: number; active: boolean }) => api.patch<Template>(`${PATH}/${id}`, { active });
+export const deleteTemplate = (id: number) => api.delete(`${PATH}/${id}`);
 export const previewUrl = (id: number) => `${PATH}/${id}/preview`;
 
 /** 캠페인 설정을 적용할 수 있는 미리보기 */

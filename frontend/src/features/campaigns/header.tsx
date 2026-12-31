@@ -1,10 +1,11 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { DeleteDialog } from "@/components/admin/delete-dialog";
 import { FieldError, FormAlert, fieldErrorsOf, formMessageOf, useFieldErrors } from "@/components/admin/form-error";
 import { PageHeader } from "@/components/admin/page-header";
 import { Notice, Panel } from "@/components/admin/panel";
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import { type Campaign, campaignKeys, renameCampaign, useCampaign } from "./campaigns";
+import { type Campaign, campaignKeys, deleteCampaign, renameCampaign, useCampaign } from "./campaigns";
 import { FormBadge } from "./form-badge";
 
 const BACK = { href: "/admin/campaigns", label: "캠페인" };
@@ -28,6 +29,7 @@ export function CampaignLayout({ id, children }: { id: number; children: React.R
   const pathname = usePathname();
   const campaign = useCampaign(id);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   if (campaign.isError) {
     const missing = campaign.error instanceof ApiError && campaign.error.status === 404;
@@ -50,7 +52,7 @@ export function CampaignLayout({ id, children }: { id: number; children: React.R
   }
   if (!campaign.data) return <p className="py-14 text-center text-muted-foreground">불러오는 중입니다.</p>;
 
-  const { name, status, templateName, createdAt } = campaign.data;
+  const { name, status, templateName, leadCount, createdAt } = campaign.data;
   return (
     <>
       {editing ? (
@@ -75,6 +77,10 @@ export function CampaignLayout({ id, children }: { id: number; children: React.R
             <Pencil aria-hidden />
             이름 수정
           </Button>
+          <Button variant="secondary" className="bg-card" onClick={() => setDeleting(true)}>
+            <Trash2 aria-hidden />
+            삭제
+          </Button>
         </PageHeader>
       )}
       <nav aria-label="캠페인 메뉴" className="mb-4 flex gap-6 border-b border-input">
@@ -90,6 +96,22 @@ export function CampaignLayout({ id, children }: { id: number; children: React.R
         ))}
       </nav>
       {children}
+      {deleting && (
+        <DeleteDialog
+          target="캠페인"
+          name={name}
+          blocked={status === "OPEN" || leadCount > 0 ? "공개 중이거나 신청자가 있는 캠페인은 삭제할 수 없습니다." : null}
+          listPath={BACK.href}
+          onDelete={() => deleteCampaign(id)}
+          onClose={() => setDeleting(false)}
+        >
+          <ul className="list-disc space-y-1 pl-5">
+            <li>신청 폼, 배포 링크, 방문 기록도 함께 삭제됩니다.</li>
+            {status === "CLOSED" && <li>통계의 방문 수도 줄어듭니다.</li>}
+            <li>삭제하면 되돌릴 수 없습니다.</li>
+          </ul>
+        </DeleteDialog>
+      )}
     </>
   );
 }

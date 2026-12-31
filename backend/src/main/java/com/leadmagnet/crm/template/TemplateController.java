@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -93,6 +94,13 @@ public class TemplateController {
 	@PatchMapping("/{id}")
 	public DetailResponse changeActive(@PathVariable Long id, @Valid @RequestBody ActiveRequest request) {
 		return DetailResponse.of(service.changeActive(id, request.active()));
+	}
+
+	@Operation(summary = "템플릿 삭제", description = "사용하는 캠페인이 없을 때만 가능")
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable Long id) {
+		service.delete(id);
 	}
 
 	@Operation(summary = "템플릿 미리보기", description = "격리한 HTML로 응답. form=true면 캠페인 설정을 표시하는 스크립트 포함")

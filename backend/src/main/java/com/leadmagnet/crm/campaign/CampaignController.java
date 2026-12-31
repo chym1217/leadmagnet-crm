@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,6 +38,7 @@ public class CampaignController {
 
 	private final CampaignService service;
 	private final CampaignListQuery listQuery;
+	private final CampaignRemover remover;
 
 	public record CreateRequest(
 			@NotBlank(message = "캠페인 이름을 입력해 주세요.") @Size(max = 50, message = "캠페인 이름은 50자까지 입력할 수 있습니다.") String name,
@@ -64,11 +66,11 @@ public class CampaignController {
 	}
 
 	public record DetailResponse(Long id, String name, FormStatus status, Long templateId, String templateName,
-			Instant createdAt) {
+			long leadCount, Instant createdAt) {
 
-		static DetailResponse of(CampaignForm found) {
+		static DetailResponse of(CampaignForm found, long leadCount) {
 			return new DetailResponse(found.campaign().getId(), found.campaign().getName(), found.form().getStatus(),
-					found.template().getId(), found.template().getName(), found.campaign().getCreatedAt());
+					found.template().getId(), found.template().getName(), leadCount, found.campaign().getCreatedAt());
 		}
 
 	}
@@ -103,9 +105,10 @@ public class CampaignController {
 
 	}
 
-	public CampaignController(CampaignService service, CampaignListQuery listQuery) {
+	public CampaignController(CampaignService service, CampaignListQuery listQuery, CampaignRemover remover) {
 		this.service = service;
 		this.listQuery = listQuery;
+		this.remover = remover;
 	}
 
 	@Operation(summary = "캠페인 목록")
@@ -120,19 +123,26 @@ public class CampaignController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public DetailResponse create(@Valid @RequestBody CreateRequest request) {
-		return DetailResponse.of(service.create(request.name(), request.templateId()));
+		return DetailResponse.of(service.create(request.name(), request.templateId()), 0);
 	}
 
 	@Operation(summary = "캠페인 상세")
 	@GetMapping("/{id}")
 	public DetailResponse detail(@PathVariable Long id) {
-		return DetailResponse.of(service.get(id));
+		return DetailResponse.of(service.get(id), remover.leadCount(id));
 	}
 
 	@Operation(summary = "캠페인 이름 수정")
 	@PatchMapping("/{id}")
 	public DetailResponse rename(@PathVariable Long id, @Valid @RequestBody NameRequest request) {
-		return DetailResponse.of(service.rename(id, request.name()));
+		return DetailResponse.of(service.rename(id, request.name()), remover.leadCount(id));
+	}
+
+	@Operation(summary = "캠페인 삭제", description = "공개 중이 아니고 신청자가 없을 때만 가능. 신청 폼, 배포 링크, 방문 기록도 함께 삭제")
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable Long id) {
+		remover.delete(id);
 	}
 
 	@Operation(summary = "캠페인의 템플릿 변경", description = "처음 공개하기 전까지만 가능")

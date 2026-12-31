@@ -55,6 +55,10 @@ public class ApiClient {
 			.PUT(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))));
 	}
 
+	public Response delete(String path) {
+		return send(withCsrf(request(path)).DELETE());
+	}
+
 	/** 브라우저의 파일 올리기와 같은 형식. name이 null이면 파일만 전송 */
 	public Response upload(String path, String fileName, byte[] content, String name) {
 		String boundary = "----test-boundary";

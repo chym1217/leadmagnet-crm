@@ -14,6 +14,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,6 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class LeadStore {
 
 	private static final JsonMapper JSON = JsonMapper.shared();
+	/** MySQL 오류 번호: 외래키가 가리키는 행이 없음 */
+	private static final int NO_REFERENCED_ROW = 1452;
 
 	private static final String FROM = """
 			FROM leads d
@@ -77,8 +80,14 @@ public class LeadStore {
 		this.clock = clock;
 	}
 
-	/** @return 같은 이메일이나 연락처의 신청이 이미 있으면 false. 동시 신청도 DB의 유일 제약으로 확인 */
-	public boolean save(NewLead lead) {
+	public enum SaveResult {
+
+		SAVED, DUPLICATE, FORM_DELETED
+
+	}
+
+	/** 같은 이메일이나 연락처의 동시 신청도 DB의 유일 제약으로 확인 */
+	public SaveResult save(NewLead lead) {
 		LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
 		try {
 			jdbc.sql("""
@@ -98,10 +107,16 @@ public class LeadStore {
 				.param("consentText", lead.consentText())
 				.param("marketingAgreed", lead.marketingAgreed())
 				.update();
-			return true;
+			return SaveResult.SAVED;
 		}
 		catch (DuplicateKeyException e) {
-			return false;
+			return SaveResult.DUPLICATE;
+		}
+		catch (DataIntegrityViolationException e) {
+			if (e.getMostSpecificCause() instanceof SQLException cause && cause.getErrorCode() == NO_REFERENCED_ROW) {
+				return SaveResult.FORM_DELETED;
+			}
+			throw e;
 		}
 	}
 
